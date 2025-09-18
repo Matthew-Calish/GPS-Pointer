@@ -1,0 +1,44 @@
+<resources>
+    <string name="app_name">GPS Pointer</string>
+    <string name="APIkey">AIzaSyDX0SYfLpGiMHEu5sHQ1Z1rpejC1aIi1cg</string>
+
+
+    <string name="PermisGranted">Permission Granted!</string>
+    <string name="PermisDenied">Permission Denied!</string>
+    <string name="filenameEmpty">Filename can not be empty!</string>
+    <string name="appenSucces">Point added successfully</string>
+    <string name="appenFail">Failed to add point</string>
+    <string name="createFail">Failed to add point</string>
+    <string name="markerClr">Markers cleared</string>
+    <string name="filenameSaved">Filename Saved!</string>
+    <string name="projDelSucces">"Project deleted successfully"</string>
+    <string name="projFailDel">"Failed to delete project"</string>
+    <string name="currLoc">"CurrentLocation"</string>
+    <string name="delMark">"Delete markers"</string>
+    <string name="find">"Find me"</string>
+    <string name="Lat">"Latitude"</string>
+    <string name="Lng">"Longitude"</string>
+    <string name="Alt">"Altitude"</string>
+    <string name="Acc">"Accuracy"</string>
+    <string name="Sat">"Satellites"</string>
+    <string name="Gnss">"GNSS status"</string>
+    <string name="Fix">FIX</string>
+    <string name="NFix">No FIX</string>
+    <string name="AddP">Add point</string>
+    <string name="chooseProj">"Choose existing project"</string>
+    <string name="crtNewPr">"Create new project"</string>
+    <string name="fname">"Filename"</string>
+    <string name="saveToFile">"Save project"</string>
+    <string name="delPr">"Delete project"</string>
+    <string name="AddPntFirst">"Add point to project first"</string>
+    <string name="OnenPr">"Open project file"</string>
+    <string name="del">"Delete"</string>
+    <string name="canc">"Cancel"</string>
+    <string name="confirmDel">"Confirm deleting"</string>
+    <string name="confirmDelReally">"Do you really want to delete this project?"</string>
+    <string name="smallPrErr">Project should contain at least 3 points</string>
+    <string name="area">Polygon Area</string>
+    <string name="stop">Stop</string>
+    <string name="LongMes">Long Measurement</string>
+    <string name="longMesError">No location update registered</string>
+</resources>
