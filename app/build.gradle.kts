@@ -69,9 +69,7 @@ dependencies {
 
     implementation ("com.google.maps.android:android-maps-utils:3.4.0")
 
-    implementation("io.github.sceneview:arsceneview:2.3.0")
-    implementation("io.github.sceneview:sceneview-renderable:2.3.0")
-
+    implementation("io.github.sceneview:arsceneview:2.2.1")
 
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
