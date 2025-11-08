@@ -1,6 +1,7 @@
 package com.pstryksoft.gpspointer035
 
 import android.annotation.SuppressLint
+import android.app.LocaleConfig
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -23,10 +24,13 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.Icon
@@ -44,7 +48,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -55,23 +61,19 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.MapsInitializer
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.maps.android.compose.rememberCameraPositionState
-import com.pstryksoft.gpspointer035.Screens.DataScreen
-import com.pstryksoft.gpspointer035.Screens.HomeScreen
+import com.pstryksoft.gpspointer035.screens.AR_Screen
+import com.pstryksoft.gpspointer035.screens.DataScreen
+import com.pstryksoft.gpspointer035.screens.HomeScreen
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.io.OutputStream
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 
 //TODO:
@@ -325,8 +327,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         MapsInitializer.initialize(this, MapsInitializer.Renderer.LATEST){}
         setContent {
-            val pagerState = rememberPagerState(initialPage = 0) { 2 }
+
+            val configuration = LocalConfiguration.current
+            val screenWidth = configuration.screenWidthDp
+            val screenHeight = configuration.screenHeightDp
+
+            val pagerState = rememberPagerState(initialPage = 1) { 2 }
             var selectedTab by remember{ mutableIntStateOf(pagerState.currentPage) }
+
 
             val savedWords by mainVM.getWords(this).collectAsState(initial = emptyList())
             val context = LocalContext.current
@@ -340,6 +348,11 @@ class MainActivity : ComponentActivity() {
             }
 
             val tabItems = listOf(
+                TabItem(
+                    title = "AR",
+                    selectedIcon = Icons.Filled.CameraAlt,
+                    unselectedIcon = Icons.Outlined.CameraAlt
+                ),
                 TabItem(
                     title = "Measure",
                     selectedIcon = Icons.Filled.LocationOn,
@@ -363,7 +376,12 @@ class MainActivity : ComponentActivity() {
             GPSpointer035Theme {
                 Column(modifier = Modifier.fillMaxSize()){
 
-                    TabRow(selectedTabIndex = selectedTab, modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+                    TabRow(
+                        selectedTabIndex = selectedTab,
+                        modifier = Modifier
+                            .background(MaterialTheme.colorScheme.background)
+                            .padding(top = (screenHeight*0.05).dp)
+                    ) {
                         tabItems.forEachIndexed { index, tabItem ->
                             Tab(
                                 selected = (index == selectedTab),
@@ -384,8 +402,13 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     when (selectedTab){
-                        0 ->HomeScreen(onClick = {
+                        0 -> {
+                            AR_Screen()
+                        }
+
+                        1 ->HomeScreen(onClick = {
                             mainVM.fileContent = "${mainVM.currentLocation.latitude};${mainVM.currentLocation.longitude};${mainVM.altitude}\n"
+
                             cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(mainVM.currentLocation, 18f))
                             appendTextFileInDocuments(this@MainActivity, mainVM.fileName, mainVM.fileContent)
                             mainVM.addMarker(mainVM.currentLocation)
@@ -393,7 +416,8 @@ class MainActivity : ComponentActivity() {
                         onLongClick = {
                             startLongMeasurement()
                         },
-                        onClearClick = {clearMarkers()},
+                        onClearClick = {
+                            clearMarkers() },
                         onStopClick = {
                             stopLongMeasurement()
                         },
@@ -401,7 +425,7 @@ class MainActivity : ComponentActivity() {
 
 
 
-                        1-> DataScreen(onClick = {
+                        2 -> DataScreen(onClick = {
                             newFileName -> mainVM.fileName = newFileName
                             if (newFileName.isEmpty()) {
                                 Toast.makeText(

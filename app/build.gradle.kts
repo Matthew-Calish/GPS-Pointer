@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "com.pstryksoft.gpspointer035"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.pstryksoft.gpspointer035"
         minSdk = 30
-        targetSdk = 34
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0"
 
@@ -53,6 +53,7 @@ dependencies {
 
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.compose.ui:ui-android:1.7.2")
+
     val navVersion = ""
     implementation("androidx.navigation:navigation-compose:2.8.1")
 
@@ -67,6 +68,10 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
 
     implementation ("com.google.maps.android:android-maps-utils:3.4.0")
+
+    implementation("io.github.sceneview:arsceneview:2.3.0")
+    implementation("io.github.sceneview:sceneview-renderable:2.3.0")
+
 
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")

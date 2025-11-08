@@ -1,4 +1,4 @@
-package com.pstryksoft.gpspointer035.Screens
+package com.pstryksoft.gpspointer035.screens
 
 import android.annotation.SuppressLint
 import android.app.Application
@@ -72,7 +72,7 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
                         modifier = Modifier
                             .height(350.dp)
                             .fillMaxWidth()
-                            .background(Color.LightGray),
+                            .background(Color.Black),
                         cameraPositionState = cameraPositionState,
                         properties = MapProperties(mapType = MapType.SATELLITE)
                     ) {
