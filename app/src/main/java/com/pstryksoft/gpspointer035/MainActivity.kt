@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -387,7 +388,9 @@ class MainActivity : ComponentActivity() {
                                 selected = (index == selectedTab),
                                 onClick = { selectedTab = index },
                                 text = {
-                                    Text(text = tabItem.title)
+                                    Text(
+                                        text = tabItem.title,
+                                        color = Color.LightGray)
                                 },
                                 icon = {
                                     Icon(
@@ -396,14 +399,16 @@ class MainActivity : ComponentActivity() {
                                         else{
                                             tabItem.unselectedIcon
                                         },
+                                        tint = Color.LightGray,
                                         contentDescription = tabItem.title)
-                                }
+                                },
+
                             )
                         }
                     }
                     when (selectedTab){
                         0 -> {
-                            AR_Screen()
+                            AR_Screen(viewModel = mainVM)
                         }
 
                         1 ->HomeScreen(onClick = {

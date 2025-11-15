@@ -75,6 +75,9 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
     var timeMinutes by mutableIntStateOf(0)
     var timeSeconds by mutableIntStateOf(0)
 
+    var defaultModel by mutableStateOf("models/ball.glb")
+
+
     val Context.dataStore by preferencesDataStore(name = "settings")
     private val WORDS_KEY = stringSetPreferencesKey("saved_words")
     private var wordsString:String = ""

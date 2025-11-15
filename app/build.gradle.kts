@@ -54,7 +54,6 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.compose.ui:ui-android:1.7.2")
 
-    val navVersion = ""
     implementation("androidx.navigation:navigation-compose:2.8.1")
 
     implementation("com.google.android.gms:play-services-location:21.3.0")

@@ -25,6 +25,7 @@
         <meta-data android:name="com.google.android.geo.API_KEY" android:value="@string/APIkey"/>
         <activity
             android:name=".MainActivity"
+            android:screenOrientation="portrait"
             android:exported="true"
             android:theme="@style/Theme.GPSpointer035">
             <intent-filter>
