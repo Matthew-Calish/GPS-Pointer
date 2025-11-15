@@ -1,5 +1,6 @@
 package com.pstryksoft.gpspointer035.Screens
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.net.Uri
 import android.widget.Toast
@@ -206,6 +207,7 @@ fun DeleteProjectDialog(
 
 
 
+@SuppressLint("ViewModelConstructorInComposable")
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 fun Preview() {

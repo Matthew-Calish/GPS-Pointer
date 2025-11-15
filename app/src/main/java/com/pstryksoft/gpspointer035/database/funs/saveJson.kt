@@ -3,10 +3,8 @@ package com.pstryksoft.gpspointer035.database.funs
 import android.content.Context
 import android.util.Log
 import com.pstryksoft.gpspointer035.database.ProjectMeta
-
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -54,5 +52,24 @@ suspend fun saveProjectMeta(
     } catch (e: Exception) {
         Log.e("saveProjectMeta", "Błąd zapisu metadanych", e)
         return@withContext false
+    }
+}
+
+
+suspend fun loadProjectMeta(
+    context: Context,
+    projectId: String
+): ProjectMeta? = withContext(Dispatchers.IO) {
+    try {
+        val projectFile = File(context.filesDir, "projects/$projectId/project.json")
+        if (!projectFile.exists()) return@withContext null
+
+        val text = projectFile.readText()
+        // jawne użycie serializer'a żeby uniknąć błędów typu
+        val meta = Json.decodeFromString(ProjectMeta.serializer(), text)
+        return@withContext meta
+    } catch (e: Exception) {
+        Log.e("loadProjectMeta", "Błąd odczytu project.json dla $projectId", e)
+        return@withContext null
     }
 }
