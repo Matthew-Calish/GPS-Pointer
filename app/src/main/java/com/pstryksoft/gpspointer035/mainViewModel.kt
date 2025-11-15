@@ -32,6 +32,7 @@ import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.SphericalUtil
+import com.pstryksoft.gpspointer035.database.ProjectMeta
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +44,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.toString
 
 
 class MainViewModel(application: Application): AndroidViewModel(application) {
@@ -74,6 +76,34 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
     var timeHour by mutableIntStateOf(0)
     var timeMinutes by mutableIntStateOf(0)
     var timeSeconds by mutableIntStateOf(0)
+
+    var projectID by mutableIntStateOf(51)
+
+    var projectList = mutableStateListOf<ProjectMeta>().apply {
+        addAll(
+            List(50) { index ->
+                ProjectMeta(
+                    id = (index + 1).toString(),
+                    name = "Projekt1",
+                    author = "Patryk",
+                    description = "Pierwszy projekt",
+                    createdAt = 1755800662578L,
+                    modifiedAt = 1755800662578L,
+                    crs = "EPSG",
+                    version = 1
+                )
+            }
+        )
+    }
+
+
+
+
+
+
+
+
+
 
     val Context.dataStore by preferencesDataStore(name = "settings")
     private val WORDS_KEY = stringSetPreferencesKey("saved_words")

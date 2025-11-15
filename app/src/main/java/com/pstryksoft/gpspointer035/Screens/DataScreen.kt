@@ -1,159 +1,228 @@
 package com.pstryksoft.gpspointer035.Screens
 
-import android.annotation.SuppressLint
-import android.app.Application
-import android.net.Uri
-import android.widget.Toast
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+
+
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.pstryksoft.gpspointer035.MainViewModel
-import com.pstryksoft.gpspointer035.R
+import com.pstryksoft.gpspointer035.database.ProjectMeta
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
-
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DataScreen(onClick:(String) -> Unit, onDeleteClick:(String) -> Unit, initialFileName: String, fileContent: String, viewModel: MainViewModel) {
-    var fileName by remember { mutableStateOf(initialFileName) }
-
-
-    var isExpanded by remember {
-        mutableStateOf(false)
+fun DataScreen(
+    projects: List<ProjectMeta>,
+    onAddProject: () -> Unit,
+    onImportProject: () -> Unit,
+    onLoadProject: (ProjectMeta) -> Unit,
+    onDeleteProject: (ProjectMeta) -> Unit
+) {
+    val dateFormatter = remember {
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+            .withZone(ZoneId.systemDefault())
     }
-    val context = LocalContext.current
 
+    var sheetProject by remember { mutableStateOf<ProjectMeta?>(null) }
+    var showDeleteDialogFor by remember { mutableStateOf<ProjectMeta?>(null) }
+
+    // Main content
     GPSpointer035Theme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background){
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = context.getString(R.string.chooseProj), fontSize = 11.sp, modifier = Modifier
-                    .padding(10.dp, 1.dp)
-                    .align(Alignment.Start))
-                ChooseProjectMenu(viewModel)
-                val modifier1 = Modifier
-                    .padding(5.dp)
-                Row{
-                    OpenFileButton(uriState = viewModel.projectUri, viewModel = viewModel, modifier1)
-                    Button(onClick = {viewModel.showDialog = true}, modifier=modifier1, shape = RoundedCornerShape(5.dp)) {
-                        Text(text = context.getString(R.string.delPr))
-                    }
-                    DeleteProjectDialog(showDialog = viewModel.showDialog, onConfirm = {
-                        onDeleteClick("")
-                        viewModel.showDialog = false
-                    }, onDismiss = {
-                        viewModel.showDialog = false
-                    })
-                }
-
-
-                Text(text = context.getString(R.string.crtNewPr), fontSize = 11.sp, modifier = Modifier
-                    .padding(10.dp, 1.dp)
-                    .align(Alignment.Start))
-                TextField(value = fileName, onValueChange = { newValue -> fileName = newValue },
+        Surface(modifier = Modifier.fillMaxSize(),color = MaterialTheme.colorScheme.background) {
+            Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
+                // Top buttons
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(10.dp, 5.dp),
-                    label = { Text(text = context.getString(R.string.fname)) }
-                )
-
-
-                Button(
-                    onClick = { onClick(fileName) }, modifier = modifier1, shape = RoundedCornerShape(5.dp)
-
+                        .padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(text = context.getString(R.string.saveToFile))
+                    Button(onClick = onAddProject, modifier = Modifier.weight(1f)) {
+                        Text(text = "add project")
+                    }
+                    OutlinedButton(onClick = onImportProject, modifier = Modifier.weight(1f)) {
+                        Text(text = "import project")
+                    }
                 }
-            }
-        }
-    }
-}
 
-@Composable
-fun ChooseProjectMenu(viewModel: MainViewModel) {
-    val context = LocalContext.current
-    var isExpanded by remember { mutableStateOf(false) }
-    val items by viewModel.getWords(context).collectAsState(initial = listOf("measurement"))
+                // List of projects
+                if (projects.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "Brak projektów", style = MaterialTheme.typography.bodyMedium)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(projects, key = { it.id }) { project ->
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .combinedClickable(
+                                        onClick = { /* opcjonalnie: wybór/akcja */ },
+                                        onLongClick = { showDeleteDialogFor = project }
+                                    ),
+                                shape = RoundedCornerShape(8.dp),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = project.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        val desc = project.description?.takeIf { it.isNotBlank() }
+                                            ?: "Brak opisu"
+                                        Text(
+                                            text = desc,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
 
+                                    Spacer(modifier = Modifier.width(8.dp))
 
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Button(
+                                            onClick = { onLoadProject(project) },
+                                            contentPadding = PaddingValues(
+                                                horizontal = 12.dp,
+                                                vertical = 6.dp
+                                            )
+                                        ) {
+                                            Text("load")
+                                        }
 
-    var selectedItem by remember { mutableStateOf(items[0]) }
-
-    Box(modifier = Modifier.fillMaxWidth()) {
-
-        TextField(
-            value = selectedItem,
-            onValueChange = {},
-            readOnly = true,
-            trailingIcon = {
-                Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = null,
-                    Modifier.clickable { isExpanded = !isExpanded }
-                )
-            },
-            modifier = Modifier
-                .padding(10.dp, 5.dp)
-                .fillMaxWidth()
-                .clickable { isExpanded = !isExpanded }
-        )
-
-        DropdownMenu(
-            expanded = isExpanded,
-            onDismissRequest = { isExpanded = false },
-            modifier = Modifier
-                .padding(10.dp, 5.dp)
-        ) {
-            items.forEach { item ->
-                DropdownMenuItem(
-                    text = { Text(text = item) },
-                    onClick = {
-                        selectedItem = item
-                        viewModel.clearMarkers()
-                        viewModel.fileName = selectedItem
-                        viewModel.getUri(context)
-                        viewModel.projectUri.value?.let { uri ->
-                            val projectContent = viewModel.readLatLngFromFile(context, uri)
-                            for (i in projectContent){
-                                viewModel.addMarker(i)
+                                        IconButton(
+                                            onClick = { sheetProject = project }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Info,
+                                                contentDescription = "Info"
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
-                        if(viewModel.markers.size<3){
-                            viewModel.polygonVisibility = false
+                    }
+                }
+            }
+
+            // Bottom sheet with project details
+            val selected = sheetProject
+            if (selected != null) {
+                ModalBottomSheet(
+                    onDismissRequest = { sheetProject = null },
+                    dragHandle = { /* standard drag handle provided by Material3 */ }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Text(text = selected.name, style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.height(8.dp))
+
+                        Text(
+                            text = selected.description?.ifBlank { "Brak opisu" } ?: "Brak opisu",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.height(12.dp))
+
+                        val created = Instant.ofEpochMilli(selected.createdAt)
+                        val modified = Instant.ofEpochMilli(selected.modifiedAt)
+                        Text(
+                            text = "ID: ${selected.id}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Author: ${selected.author ?: "—"}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Created: ${dateFormatter.format(created)}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Modified: ${dateFormatter.format(modified)}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "CRS: ${selected.crs}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            text = "Version: ${selected.version}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+
+                        Spacer(Modifier.height(16.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(onClick = { sheetProject = null }) {
+                                Text("Close")
+                            }
                         }
-                        isExpanded = false
+                    }
+                }
+            }
+
+            // Delete confirmation dialog (shown on long press)
+            val toDelete = showDeleteDialogFor
+            if (toDelete != null) {
+                AlertDialog(
+                    onDismissRequest = { showDeleteDialogFor = null },
+                    title = { Text("Usuń projekt?") },
+                    text = { Text("Czy na pewno chcesz usunąć projekt \"${toDelete.name}\"?") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            onDeleteProject(toDelete)
+                            showDeleteDialogFor = null
+                        }) {
+                            Text("delete project")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDeleteDialogFor = null }) {
+                            Text("cancel")
+                        }
                     }
                 )
             }
@@ -161,57 +230,43 @@ fun ChooseProjectMenu(viewModel: MainViewModel) {
     }
 }
 
+/** Przykladowe dane i preview — opcjonalne */
 @Composable
-fun OpenFileButton(uriState: MutableState<Uri?>, viewModel: MainViewModel, modifier: Modifier) {
-    val context = LocalContext.current
-    Button(onClick = {
-        uriState.value?.let { uri ->
-            viewModel.openFile(context, uri)
-        } ?: run {
-            Toast.makeText(context, context.getString(R.string.AddPntFirst), Toast.LENGTH_SHORT).show()
-        }
-    }, modifier = modifier,
-        shape = RoundedCornerShape(5.dp)) {
-        Text(text = context.getString(R.string.OnenPr))
-    }
-}
-
-
-
-@Composable
-fun DeleteProjectDialog(
-    showDialog: Boolean,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    if (showDialog) {
-        AlertDialog(
-            onDismissRequest = onDismiss,
-            confirmButton = {
-                TextButton(onClick = onConfirm) {
-                    Text(stringResource(id = R.string.del))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(id = R.string.canc))
-                }
-            },
-            title = { Text(stringResource(id = R.string.confirmDel)) },
-            text = { Text(stringResource(id = R.string.confirmDelReally)) }
+@OptIn(ExperimentalMaterial3Api::class)
+fun dataScreenPreview() {
+    val sample = remember {
+        mutableStateListOf(
+            ProjectMeta(
+                id = "1",
+                name = "Projekt A",
+                author = "Patryk",
+                description = "Przykładowy projekt A z dłuższym opisem, który zostanie obcięty w widoku listy.",
+                createdAt = System.currentTimeMillis() - 86_400_000,
+                modifiedAt = System.currentTimeMillis(),
+                crs = "EPSG:4326",
+                version = 1
+            ),
+            ProjectMeta(
+                id = "2",
+                name = "Projekt B",
+                author = null,
+                description = null,
+                createdAt = System.currentTimeMillis() - 2_000_000,
+                modifiedAt = System.currentTimeMillis() - 1_000_000,
+                crs = "EPSG:2180",
+                version = 2
+            )
         )
     }
-}
 
-
-
-
-
-@SuppressLint("ViewModelConstructorInComposable")
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun Preview() {
-    GPSpointer035Theme {
-        DataScreen(onClick = {}, onDeleteClick = {}, "", "aaa", MainViewModel(application = Application()))
+    // Replace with your app theme if needed
+    MaterialTheme {
+        DataScreen(
+            projects = sample,
+            onAddProject = { /*TODO*/ },
+            onImportProject = { /*TODO*/ },
+            onLoadProject = { /*TODO*/ },
+            onDeleteProject = { /*TODO*/ }
+        )
     }
 }

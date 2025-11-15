@@ -57,6 +57,7 @@ import com.google.android.gms.maps.model.CameraPosition
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.pstryksoft.gpspointer035.Screens.DataScreen
 import com.pstryksoft.gpspointer035.Screens.HomeScreen
+import com.pstryksoft.gpspointer035.database.ProjectMeta
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,10 +69,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.io.OutputStream
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.sqrt
+import kotlin.toString
 
 
 //TODO:
@@ -401,42 +399,30 @@ class MainActivity : ComponentActivity() {
 
 
 
-                        1-> DataScreen(onClick = {
-                            newFileName -> mainVM.fileName = newFileName
-                            if (newFileName.isEmpty()) {
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    R.string.filenameEmpty,
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                            else{
-                                Toast.makeText(this@MainActivity, R.string.filenameSaved, Toast.LENGTH_SHORT).show()
-                                lifecycleScope.launch {
-                                    mainVM.saveWords(this@MainActivity, newFileName)
-                                }
+                        1-> DataScreen(
+                            projects = mainVM.projectList,
+                            onAddProject = {
+                                mainVM.projectList.add(
+                                    ProjectMeta(
+                                        id = (mainVM.projectID).toString(),
+                                        name = "NowyProjekt",
+                                        author = "Patryk",
+                                        description = "Pierwszy projekt",
+                                        createdAt = 1755800662578L,
+                                        modifiedAt = 1755800662578L,
+                                        crs = "EPSG",
+                                        version = 1)
+                                )
 
-                            }
 
-                        }, onDeleteClick = {
-                            lifecycleScope.launch {
+                                mainVM.projectID+=1
+                            },
+                            onImportProject = {},
+                            onDeleteProject = {},
+                            onLoadProject = {}
+                        )
 
-                                mainVM.removeWord(context, mainVM.fileName)
-                                mainVM.projectUri.value?.let { uri ->
-                                    val projectDeleted = mainVM.deleteFile(context, uri)
-                                    if(projectDeleted){
-                                        Toast.makeText(context, R.string.projDelSucces, Toast.LENGTH_SHORT).show()
-                                    }
-                                    else{
-                                        Toast.makeText(context, R.string.projFailDel, Toast.LENGTH_SHORT).show()
-                                    }
 
-                                }?:run {
-                                    Toast.makeText(context, R.string.projFailDel, Toast.LENGTH_SHORT).show()
-                                }
-
-                            }
-                        },mainVM.fileName, mainVM.fileContent, mainVM)
                     }
                 }
             }
