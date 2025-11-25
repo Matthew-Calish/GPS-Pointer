@@ -1,5 +1,7 @@
 package com.pstryksoft.gpspointer035.screens
 
+import android.hardware.Sensor
+import android.hardware.SensorEvent
 import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Build
@@ -86,8 +88,8 @@ fun AR_Screen(viewModel: MainViewModel){
             modifier = Modifier,
             color = MaterialTheme.colorScheme.background
         ) {
-//            val origin = remember { mutableStateOf(viewModel.currentLocation) }
-            val origin = remember { mutableStateOf(LatLng(20.007688,50.0193)) }
+            val origin = remember { mutableStateOf(viewModel.currentLocation) }
+//            val origin = remember { mutableStateOf(LatLng(50.019795, 20.007814)) }
 
             val engine = rememberEngine()
             val modelLoader = rememberModelLoader(engine)
@@ -132,10 +134,13 @@ fun AR_Screen(viewModel: MainViewModel){
                     },
                     onSessionUpdated = { session, updatedFrame ->
                         frame.value = updatedFrame
-                        orientation.value = frame.value?.camera?.displayOrientedPose
+//                        orientation.value = frame.value?.camera?.displayOrientedPose
 //                        Log.d("Orientation", orientation.value.toString())
 
                         sessionState.value = session
+
+                        viewModel.arSessionIsTracking = updatedFrame.camera.trackingState == TrackingState.TRACKING
+
                     },
                     sessionConfiguration = { session, config ->
                         config.depthMode = when(session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)){
@@ -273,17 +278,14 @@ fun AR_Screen(viewModel: MainViewModel){
                             .clip(CircleShape)
                             .clickable {
 
-                                val testPoints = listOf(
-                                    LatLng(20.007688,50.01929),
-                                    LatLng(20.007688,50.01931)
-                                )
 
-                                testPoints.forEachIndexed { index, pointLatLng ->
+                                viewModel.markers.forEachIndexed { index, pointLatLng ->
 
-                                    val bearing = quaternionToYaw(orientation.value?.qx()!!,orientation.value?.qy()!!,orientation.value?.qz()!!,orientation.value?.qw()!!)
-                                    Log.d("Orientation", bearing.toString())
+//                                    val bearing = quaternionToYaw(orientation.value?.qx()!!,orientation.value?.qy()!!,orientation.value?.qz()!!,orientation.value?.qw()!!)
+//
+//                                    Log.d("Orientation", bearing.toString())
 
-                                    val pose = latLngToPose(origin.value, pointLatLng, bearing)
+                                    val pose = latLngToPose(origin.value, pointLatLng, viewModel.rotationCorrectionAngle!!)
 
                                     val anchor = sessionState.value?.createAnchor(pose)
 
@@ -356,7 +358,7 @@ fun createAnchorNode(
 }
 
 
-fun latLngToPose(origin: LatLng, target: LatLng, bearing: Float): Pose {
+fun latLngToPose(origin: LatLng, target: LatLng, rotationCorrectionAngle: Float): Pose {
 
     Log.d("LatLngDebug", "Origin: $origin, Target: $target")
 
@@ -370,11 +372,13 @@ fun latLngToPose(origin: LatLng, target: LatLng, bearing: Float): Pose {
     val x = dLon * earth * cos(Math.toRadians(origin.latitude))
     val z = dLat * earth
 
-    val (rx, rz) = rotateByBearing(x.toFloat(), z.toFloat(), bearing)
+    Log.d("LatLngDebug", "rotationCorrection: ${-rotationCorrectionAngle}")
+
+//    val (rx, rz) = rotateByBearing(x.toFloat(), z.toFloat(), -rotationCorrectionAngle)
 
     Log.d("LatLngDebug", "x: $x, y: 0, z: $z")
 
-    return Pose(floatArrayOf(rx, 0f, rz), floatArrayOf(0f, 0f, 0f, 1f))
+    return Pose(floatArrayOf(x.toFloat(), 0f, -z.toFloat()), floatArrayOf(0f,0f,0f,0f))
 }
 
 fun rotateByBearing(x: Float, z: Float, bearing: Float): Pair<Float, Float> {
@@ -383,11 +387,3 @@ fun rotateByBearing(x: Float, z: Float, bearing: Float): Pair<Float, Float> {
     val rotatedZ = (x * sin(rad) + z * cos(rad)).toFloat()
     return rotatedX to rotatedZ
 }
-
-fun quaternionToYaw(qx: Float, qy: Float, qz: Float, qw: Float): Float {
-    val t3 = 2.0 * (qw * qz + qx * qy)
-    val t4 = 1.0 - 2.0 * (qy * qy + qz * qz)
-    val yaw = Math.atan2(t3, t4)
-    return Math.toDegrees(yaw).toFloat()
-}
-

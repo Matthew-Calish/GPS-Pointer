@@ -5,8 +5,11 @@ import android.app.Application
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.content.Context.SENSOR_SERVICE
 import android.content.Intent
 import android.database.Cursor
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationManager
@@ -23,6 +26,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.core.content.ContextCompat.getSystemService
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -57,7 +61,13 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
     var pointCounter: Int = 0
     var fileName by mutableStateOf("measurement")
     var fileContent  by mutableStateOf("")
-    var markers = mutableStateListOf<LatLng>()
+    var markers = mutableStateListOf<LatLng>(
+//        LatLng(50.019795, 20.007814),
+//        LatLng(50.019797, 20.007858),
+//        LatLng(50.019791, 20.007779),
+//        LatLng(50.019837, 20.007858)
+
+    )
 
     val locationList = mutableListOf<Location>()
     var isLongMesOn by mutableStateOf(false)
@@ -76,6 +86,23 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
     var timeSeconds by mutableIntStateOf(0)
 
     var defaultModel by mutableStateOf("models/ball.glb")
+
+    var arSessionIsTracking by mutableStateOf(false)
+    var rotationCorrectionAngle by mutableStateOf<Float?>(null)
+
+    lateinit var sensorManager: SensorManager
+    var accelerometer: Sensor? = null
+    var magnetometer: Sensor? = null
+
+    @SuppressLint("ServiceCast")
+    fun setupSensors(context: Context) {
+        // Poprawne uzyskanie SensorManager (API 23+)
+        sensorManager = context.getSystemService(SensorManager::class.java)
+
+        accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        magnetometer = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+    }
+
 
 
     val Context.dataStore by preferencesDataStore(name = "settings")
