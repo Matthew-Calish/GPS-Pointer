@@ -59,8 +59,10 @@ import com.pstryksoft.gpspointer035.Screens.DataScreen
 import com.pstryksoft.gpspointer035.Screens.HomeScreen
 import com.pstryksoft.gpspointer035.database.GeoFeature
 import com.pstryksoft.gpspointer035.database.Geometry
+import com.pstryksoft.gpspointer035.database.funs.loadFeaturesGeoJson
 import com.pstryksoft.gpspointer035.database.funs.loadProjectIds
 import com.pstryksoft.gpspointer035.database.funs.loadProjectMeta
+import com.pstryksoft.gpspointer035.database.funs.saveFeaturesGeoJson
 import com.pstryksoft.gpspointer035.database.funs.saveProjectMeta
 import com.pstryksoft.gpspointer035.dialogs.AddProjectDialog
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
@@ -169,7 +171,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         //altitude
-        val myLocationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val myLocationManager = getSystemService(LOCATION_SERVICE) as LocationManager
 
 
         LaunchedEffect(Unit) {
@@ -337,7 +339,7 @@ class MainActivity : ComponentActivity() {
 
         val projectsDir = File(this.filesDir, "projects")
         val ids = loadProjectIds(projectsDir)
-        if (!ids.isNullOrEmpty()){
+        if (ids.isNotEmpty()){
             mainVM.projectIDsToLoad =  ids as MutableList<String>
             lifecycleScope.launch {
                 mainVM.projectIDsToLoad.forEach { id->
@@ -438,6 +440,8 @@ class MainActivity : ComponentActivity() {
                     }
                     when (selectedTab){
                         0 ->HomeScreen(onClick = {
+
+                            //TODO sprawdzenie czyy projekt jest wczytany, toast że dodano punkt
                             mainVM.fileContent = "${mainVM.currentLocation.latitude};${mainVM.currentLocation.longitude};${mainVM.altitude}\n"
                             cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(mainVM.currentLocation, 18f))
 
@@ -445,6 +449,11 @@ class MainActivity : ComponentActivity() {
                             //appendTextFileInDocuments(this@MainActivity, mainVM.fileName, mainVM.fileContent)
                             val point = Geometry.Point(mainVM.currentLocation)
                             mainVM.addFeature(GeoFeature(mainVM.projectFeaturesMaxId, point))
+                            lifecycleScope.launch {
+                                saveFeaturesGeoJson(context,
+                                    mainVM.currentProjectMeta.value?.id ?: java.util.UUID.randomUUID().toString(), mainVM.currentFeatures)
+                            }
+
                             mainVM.addMarker(mainVM.currentLocation)
                         },
                         onLongClick = {
@@ -465,7 +474,22 @@ class MainActivity : ComponentActivity() {
                             },
                             onImportProject = {},
                             onDeleteProject = {},
-                            onLoadProject = {}
+                            onLoadProject = {project ->
+                                mainVM.currentProjectMeta.value = project
+                                lifecycleScope.launch {
+                                    if (mainVM.currentProjectMeta.value != null){
+                                        val features = loadFeaturesGeoJson(context, mainVM.currentProjectMeta.value!!.id )
+                                        if(!features.isNullOrEmpty()){
+                                            mainVM.currentFeatures =  features as MutableList<GeoFeature>
+                                        }
+
+
+
+                                    }
+
+                                }
+
+                            }
                         )
 
 

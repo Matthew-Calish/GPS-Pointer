@@ -32,10 +32,14 @@ import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MarkerOptions
+import com.google.android.gms.maps.model.PolygonOptions
+import com.google.android.gms.maps.model.PolylineOptions
 import com.google.maps.android.SphericalUtil
 import com.pstryksoft.gpspointer035.database.GeoFeature
 import com.pstryksoft.gpspointer035.database.ProjectMeta
 import com.pstryksoft.gpspointer035.database.funs.loadProjectIds
+import com.pstryksoft.gpspointer035.database.toGoogleMapsObject
 import com.pstryksoft.gpspointer035.panels.MapMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,7 +74,7 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
 
     //migracja na GeoFeatures
 
-    val currentFeatures = mutableStateListOf<GeoFeature>()
+    var currentFeatures = mutableListOf<GeoFeature>()
 
     fun addFeature(feature: GeoFeature) {
         currentFeatures += feature
@@ -80,6 +84,22 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
         currentFeatures.removeAll { it.id == id }
     }
     var projectFeaturesMaxId by mutableStateOf("xws2asd")
+
+
+
+
+
+    //DIALOGS
+    var showAddProject by mutableStateOf(false)
+    var noProjectDial by mutableStateOf(false)
+
+
+    //project meta
+    var projectIDsToLoad = mutableListOf<String>()
+    var projectList = mutableStateListOf<ProjectMeta>()
+    var currentProjectMeta = mutableStateOf<ProjectMeta?>(null)
+
+    var projectID by mutableStateOf("")
 
 
 
@@ -106,16 +126,8 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
     var timeMinutes by mutableIntStateOf(0)
     var timeSeconds by mutableIntStateOf(0)
 
-    var projectID by mutableIntStateOf(51)
-
-    //DIALOGS
-    var showAddProject by mutableStateOf(false)
 
 
-    //project meta
-    var projectIDsToLoad = mutableListOf<String>()
-    var projectList = mutableStateListOf<ProjectMeta>()
-    var currentProjectMeta by mutableStateOf(ProjectMeta)
 
 
 
@@ -401,6 +413,5 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
 
 
 
-    val myColor: Color = Color(android.graphics.Color.parseColor("#89e0a8"))
 
 }

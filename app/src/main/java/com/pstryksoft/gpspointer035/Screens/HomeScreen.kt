@@ -53,6 +53,7 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import java.util.Locale
 
 import com.pstryksoft.gpspointer035.R
+import com.pstryksoft.gpspointer035.map.MapWithFeatures
 import com.pstryksoft.gpspointer035.panels.LinePanel
 import com.pstryksoft.gpspointer035.panels.MapMode
 import com.pstryksoft.gpspointer035.panels.PointPanel
@@ -82,42 +83,47 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom
                 ) {
-
-                    GoogleMap(
-                        modifier = Modifier
-                            .height(350.dp)
-                            .fillMaxWidth()
-                            .background(Color.LightGray),
+                    MapWithFeatures(
                         cameraPositionState = cameraPositionState,
-                        properties = MapProperties(mapType = MapType.SATELLITE)
-                    ) {
-                        Marker(
-                            state = markerState,
-                            title = "CurrentLocation",
-                            snippet = "Your Current location",
-                            icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_BLUE)
-                        )
+                        features = viewModel.currentFeatures,
+                        currentLocation = viewModel.currentLocation
+                    )
 
-                        viewModel.markers.forEach { location ->
-                            Marker(
-                                state = MarkerState(position = location),
-                                title = "New Marker",
-                                snippet = "Added marker",
-                                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
-                            )
-                        }
-                        if (viewModel.polygonVisibility) {
-
-                            Polygon(
-                                points = viewModel.markers,
-                                fillColor = Color(0x3300FF00),
-                                strokeColor = Color(0xFF00FF00),
-                                strokeWidth = 5f
-                            )
-
-                        }
-
-                    }
+//                    GoogleMap(
+//                        modifier = Modifier
+//                            .height(350.dp)
+//                            .fillMaxWidth()
+//                            .background(Color.LightGray),
+//                        cameraPositionState = cameraPositionState,
+//                        properties = MapProperties(mapType = MapType.SATELLITE)
+//                    ) {
+//                        Marker(
+//                            state = markerState,
+//                            title = "CurrentLocation",
+//                            snippet = "Your Current location",
+//                            icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_BLUE)
+//                        )
+//
+//                        viewModel.markers.forEach { location ->
+//                            Marker(
+//                                state = MarkerState(position = location),
+//                                title = "New Marker",
+//                                snippet = "Added marker",
+//                                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
+//                            )
+//                        }
+//                        if (viewModel.polygonVisibility) {
+//
+//                            Polygon(
+//                                points = viewModel.markers,
+//                                fillColor = Color(0x3300FF00),
+//                                strokeColor = Color(0xFF00FF00),
+//                                strokeWidth = 5f
+//                            )
+//
+//                        }
+//
+//                    }
 
 
                     val context = LocalContext.current
@@ -140,7 +146,7 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
 //                        }
                     MapControlsPanel(
                         viewModel,
-                        viewModel.fileName,
+                        viewModel.currentProjectMeta.value?.name ?: "No selected",
                         viewModel.currentMode,
                         onModeChange = {mode ->
                             viewModel.currentMode = mode
