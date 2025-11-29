@@ -1,28 +1,21 @@
 package com.pstryksoft.gpspointer035.Screens
 
 import android.annotation.SuppressLint
-import android.app.Application
-import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.SatelliteAlt
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,29 +26,50 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.maps.android.compose.CameraPositionState
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
-import com.google.maps.android.compose.currentCameraPositionState
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapType
 import com.google.maps.android.compose.Polygon
 import com.pstryksoft.gpspointer035.LongMesDialog
 import com.pstryksoft.gpspointer035.MainViewModel
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.shadow
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.android.gms.maps.CameraUpdateFactory
+import java.util.Locale
+
 import com.pstryksoft.gpspointer035.R
+import com.pstryksoft.gpspointer035.panels.LinePanel
+import com.pstryksoft.gpspointer035.panels.MapMode
+import com.pstryksoft.gpspointer035.panels.PointPanel
+
 
 @OptIn(ExperimentalFoundationApi::class)
 @SuppressLint("DefaultLocale")
 @Composable
 fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(String)-> Unit, onStopClick:()->Unit, cameraPositionState: CameraPositionState, viewModel: MainViewModel) {
 
+
+    val markerState = remember { MarkerState(position = viewModel.currentLocation) }
+
+
+    LaunchedEffect(viewModel.currentLocation) {
+        markerState.position = viewModel.currentLocation
+    }
     GPSpointer035Theme {
             Surface(
                 modifier = Modifier,
@@ -66,7 +80,8 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
                     modifier = Modifier
                         .fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Bottom) {
+                    verticalArrangement = Arrangement.Bottom
+                ) {
 
                     GoogleMap(
                         modifier = Modifier
@@ -77,7 +92,7 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
                         properties = MapProperties(mapType = MapType.SATELLITE)
                     ) {
                         Marker(
-                            state = MarkerState(position = viewModel.currentLocation),
+                            state = markerState,
                             title = "CurrentLocation",
                             snippet = "Your Current location",
                             icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_BLUE)
@@ -91,10 +106,7 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
                                 icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
                             )
                         }
-                        if(viewModel.polygonVisibility){
-
-
-
+                        if (viewModel.polygonVisibility) {
 
                             Polygon(
                                 points = viewModel.markers,
@@ -106,176 +118,55 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
                         }
 
                     }
+
+
                     val context = LocalContext.current
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                        Text(text = if (viewModel.fileName.length>8){
-                            viewModel.fileName.take(8) + "..."
-                        }
-                        else{
-                            viewModel.fileName
-                        },
-                            Modifier.padding(10.dp), fontSize = 23.sp)
-                        Button(onClick = { onClearClick("Clear") }, modifier = Modifier.padding(2.dp, 0.dp)) {
-                            Icon(imageVector =  Icons.Filled.Delete, contentDescription = R.string.delMark.toString())
-                        }
-                        Button(onClick = {cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(viewModel.currentLocation, 18f))},
-                            modifier = Modifier) {
-                            Icon(Icons.Filled.MyLocation, R.string.find.toString())
-                        }
-                        Button(onClick = {
-                            if(viewModel.markers.size>=3){
-                                viewModel.polygonVisibility = !viewModel.polygonVisibility
-                            }
-                            else{
-                                Toast.makeText(context, R.string.smallPrErr, Toast.LENGTH_SHORT).show()
-                            }},modifier = Modifier.padding(2.dp, 0.dp)
-                            ) {
-                            if (viewModel.polygonVisibility){
-                                Icon(imageVector = Icons.Filled.CheckBox, contentDescription = "")
-                            }
-                            else{
-                                Icon(imageVector = Icons.Filled.CheckBoxOutlineBlank, contentDescription = "")
-                            }
 
-                        }
-                    }
-                    Row{
-                        Box(modifier = Modifier
-                            .padding(horizontal = 0.dp, vertical = 5.dp)
-                            .fillMaxHeight()
-                            .background(
-                                MaterialTheme.colorScheme.primaryContainer,
-                                RoundedCornerShape(16.dp)
-                            )
-                        ){
-
-                            Box(contentAlignment = Alignment.Center){
-                                Column {
-                                    Text(text = stringResource(id = R.string.Lat), fontSize = 11.sp, modifier = Modifier.padding(10.dp, 1.dp))
-                                    Text(text = String.format("%4.4f",viewModel.currentLocation.latitude).replace(",", "."),
-                                        fontSize = 25.sp,
-                                        modifier = Modifier.padding(15.dp, 0.dp)
-                                    )
-
-                                    Text(text = stringResource(id = R.string.Lng), fontSize = 11.sp, modifier = Modifier.padding(10.dp, 1.dp))
-                                    Text(text = String.format("%4.4f",viewModel.currentLocation.longitude).replace(",", "."),
-                                        fontSize = 25.sp,
-                                        modifier = Modifier.padding(15.dp, 0.dp)
-                                    )
-
-                                    Text(text = stringResource(id = R.string.Alt), fontSize = 11.sp, modifier = Modifier.padding(10.dp, 1.dp))
-                                    Text(text = String.format("%4.4f",viewModel.altitude).replace(",", "."),
-                                        fontSize = 25.sp,
-                                        modifier = Modifier.padding(15.dp, 0.dp)
-                                    )
-
-                                    Text(text = stringResource(id = R.string.Acc), fontSize = 11.sp, modifier = Modifier.padding(10.dp, 1.dp))
-                                    Text(text = String.format("%4.4f",viewModel.accuracy).replace(",", "."),
-                                        fontSize = 25.sp,
-                                        modifier = Modifier.padding(15.dp, 0.dp)
-                                    )
-                                }
-
-                            }
-                            /*
-                            Text(text = "Lat:\t${String.format("%.4f",viewModel.currentLocation.latitude).replace(",", ".")}\n" +
-                                    "Lng:\t${String.format("%.4f",viewModel.currentLocation.longitude).replace(",", ".")}\n" +
-                                    "Alt:\t\t${String.format("%.4f",viewModel.altitude).replace(",", ".")}\n" +
-                                    "Acc:\t\t${String.format("%.4f",viewModel.accuracy).replace(",", ".")}",
-                                Modifier.padding(10.dp), fontSize = 23.sp)
-
-                             */
-
-
-                        }
+                    //                        Button(onClick = {
+//                            if(viewModel.markers.size>=3){
+//                                viewModel.polygonVisibility = !viewModel.polygonVisibility
+//                            }
+//                            else{
+//                                Toast.makeText(context, R.string.smallPrErr, Toast.LENGTH_SHORT).show()
+//                            }},modifier = Modifier.padding(2.dp, 0.dp)
+//                            ) {
+//                            if (viewModel.polygonVisibility){
+//                                Icon(imageVector = Icons.Filled.CheckBox, contentDescription = "")
+//                            }
+//                            else{
+//                                Icon(imageVector = Icons.Filled.CheckBoxOutlineBlank, contentDescription = "")
+//                            }
 //
-                        Column(modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(3.dp)){
-                            Box(modifier = Modifier
-                                .background(
-                                    MaterialTheme.colorScheme.secondaryContainer,
-                                    RoundedCornerShape(16.dp)
-                                )
-                                .fillMaxWidth())
-
-                            {
-                                Column {
-                                    //Text(text = stringResource(id = R.string.Sat), fontSize = 15.sp, modifier = Modifier.padding(10.dp, 3.dp))
-                                    Row {
-                                        Icon(imageVector = Icons.Filled.SatelliteAlt, contentDescription = "", modifier = Modifier.padding(10.dp, 10.dp))
-                                        Text(text = viewModel.connectedSatellitesCount.intValue.toString(),
-                                            fontSize = 20.sp,
-                                            modifier = Modifier.padding(0.dp, 8.dp)
-                                        )
-
-                                    }
-
-
-                                    Text(text = stringResource(id = R.string.Gnss), fontSize = 10.sp, modifier = Modifier.padding(10.dp, 3.dp))
-                                    if (viewModel.currentLocation.latitude.toFloat() != 0f &&
-                                        viewModel.currentLocation.latitude.toFloat() != 0f &&
-                                        viewModel.connectedSatellitesCount.intValue >= 6){
-                                        Text(text = stringResource(id = R.string.Fix),
-                                            fontSize = 20.sp,
-                                            modifier = Modifier.padding(15.dp, 0.dp),
-                                            color = Color(0xFF3dad39)
-                                        )
-                                    }
-                                    else{
-                                        Text(text = stringResource(id = R.string.NFix),
-                                            fontSize = 20.sp,
-                                            modifier = Modifier.padding(15.dp, 0.dp),
-                                            color = Color(0xFFFA0000)
-                                        )
-                                    }
-                                    Text(text = stringResource(id=R.string.area), fontSize = 10.sp, modifier = Modifier.padding(10.dp, 3.dp))
-                                    if(viewModel.polygonVisibility){
-                                        Text(text = "${viewModel.calculateArea(viewModel.markers)} km²",
-                                            fontSize = 20.sp,
-                                            modifier = Modifier.padding(15.dp, 0.dp)
-                                        )
-                                    }
-                                    else{
-                                        Text(text = "0.0 km²",
-                                            fontSize = 20.sp,
-                                            modifier = Modifier.padding(15.dp, 0.dp)
-                                        )
-                                    }
-
-                                }
+//                        }
+                    MapControlsPanel(
+                        viewModel,
+                        viewModel.fileName,
+                        viewModel.currentMode,
+                        onModeChange = {mode ->
+                            viewModel.currentMode = mode
+                        },
+                        onClearClick = {onClearClick},
+                        onLocateClick = {cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(viewModel.currentLocation, 18f))},
+                        onAddPoint = {onClick("point")},
+                        onHomeClick = {},
+                        onLongClick = {onLongClick})
 
 
 
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .padding(horizontal = 0.dp, vertical = 5.dp)
-                                    .fillMaxSize()
-                                    .combinedClickable (
-                                        onClick={onClick("home")},
-                                        onLongClick = { onLongClick()})
 
-                                    .background(
-                                        MaterialTheme.colorScheme.primary,
-                                        RoundedCornerShape(16.dp)
-                                    ),
-                                contentAlignment = Alignment.Center
 
-                            ) {
-                                Text(text = stringResource(id = R.string.AddP), fontSize = 25.sp)
-                            }
+
+
+
+                    when (viewModel.isLongMesOn) {
+                        true -> {
+                            LongMesDialog(onConfirm = { onStopClick() }, viewModel)
                         }
+
+                        false -> {}
                     }
 
 
-
-                }
-
-
-                when(viewModel.isLongMesOn){
-                    true->{LongMesDialog(onConfirm = {onStopClick()}, viewModel)}
-                    false -> {}
                 }
 
 
@@ -283,10 +174,179 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
     }
 }
 
-@Preview(showBackground = true, showSystemUi = true)
+
+
+
+
+
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GreetingPreview() {
-    GPSpointer035Theme {
-        HomeScreen(onClick = {}, onLongClick = {}, onClearClick = {}, onStopClick = {}, cameraPositionState = currentCameraPositionState, MainViewModel(application = Application()))
+fun MapTopBar(
+    fileName: String,
+    showPanel: Boolean,
+    onClearClick: () -> Unit,
+    onLocateClick: () -> Unit,
+    onShowPanelClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    TopAppBar(
+        title = {
+            val display = if (fileName.length > 12) fileName.take(12) + "..." else fileName
+            Text(text = display, fontSize = 20.sp)
+        },
+        actions = {
+            IconButton(onClick = onClearClick) { Icon(Icons.Filled.Delete, contentDescription = null) }
+            IconButton(onClick = onLocateClick) { Icon(Icons.Filled.MyLocation, contentDescription = null) }
+            IconButton(onClick = onShowPanelClick) {
+                if(showPanel){
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null)
+                }else {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null)
+                }
+                }
+
+
+        },
+        modifier = modifier
+    )
+}
+
+@Composable
+fun ModeSelector(
+    currentMode: MapMode,
+    onModeChange: (MapMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // Horyzontalny, czytelny i nowoczesny wybór trybu używający FilterChip (Material3)
+    Card(
+        modifier = modifier
+            .padding(8.dp)
+            .wrapContentWidth()
+            .shadow(4.dp, RoundedCornerShape(12.dp)),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            MapMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = mode == currentMode,
+                    onClick = { onModeChange(mode) },
+                    label = { Text(text = mode.name.lowercase().replaceFirstChar { it.uppercaseChar() }) },
+                    leadingIcon = { Icon(mode.icon, contentDescription = null) },
+                    modifier = Modifier.padding(end = 6.dp)
+                )
+            }
+        }
     }
 }
+
+@Composable
+fun CoordinatesCard(
+    latitude: Double,
+    longitude: Double,
+    altitude: Double,
+    accuracy: Double,
+    modifier: Modifier = Modifier
+) {
+    // Zawsze pokazujemy 4 miejsca po przecinku — użycie Locale.US zapewnia kropkę zamiast przecinka
+    fun fmt(value: Double) = String.format(Locale.US, "%.4f", value)
+
+    Card(
+        modifier = modifier
+            .padding(4.dp)
+            .widthIn(min = 160.dp)
+            .wrapContentHeight(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+    ) {
+        Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.Start) {
+            Text(text = stringResource(id = R.string.Lat), fontSize = 11.sp)
+            Text(text = fmt(latitude), fontSize = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
+
+            Text(text = stringResource(id =R.string.Lng), fontSize = 11.sp)
+            Text(text = fmt(longitude), fontSize = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
+
+            Text(text = stringResource(id = R.string.Alt), fontSize = 11.sp)
+            Text(text = fmt(altitude), fontSize = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
+
+            Text(text = stringResource(id = R.string.Acc), fontSize = 11.sp)
+            Text(text = fmt(accuracy), fontSize = 20.sp)
+        }
+    }
+}
+
+@Composable
+fun SatelliteCard(
+    connectedSatellitesCount: Int,
+    polygonVisible: Boolean,
+    areaKm2: String,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .padding(4.dp)
+            .fillMaxWidth()
+            .wrapContentHeight(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    ) {
+        Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.Start) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.SatelliteAlt, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                Text(text = connectedSatellitesCount.toString(), fontSize = 18.sp)
+            }
+
+            Text(text = stringResource(id = R.string.Gnss), fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
+
+            val fix = connectedSatellitesCount >= 6
+            Text(
+                text = if (fix) stringResource(id = R.string.Fix) else stringResource(id = R.string.NFix),
+                fontSize = 18.sp,
+                color = if (fix) Color(0xFF3dad39) else Color(0xFFFA0000),
+                modifier = Modifier.padding(top = 4.dp)
+            )
+
+//            Text(text = stringResource(id = R.string.area), fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+//            Text(text = if (polygonVisible) areaKm2 else "0.0000 km²", fontSize = 18.sp)
+        }
+    }
+}
+
+@Composable
+fun MapControlsPanel(
+    viewModel: MainViewModel, // wstaw właściwy typ ViewModel
+    fileName: String,
+    currentMode: MapMode,
+    onModeChange: (MapMode) -> Unit,
+    onClearClick: () -> Unit,
+    onLocateClick: () -> Unit,
+    onAddPoint: () -> Unit,
+    onLongClick: () -> Unit,
+    onHomeClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+
+
+        MapTopBar(fileName = fileName, showPanel = viewModel.showModePanel, onClearClick = onClearClick, onLocateClick = onLocateClick, onShowPanelClick = {viewModel.showModePanel =!viewModel.showModePanel})
+        if(viewModel.showModePanel){
+            Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.fillMaxWidth()) {
+                ModeSelector(currentMode = currentMode, onModeChange = onModeChange, modifier = Modifier.align(Alignment.CenterStart))
+            }
+        }
+        when(viewModel.currentMode){
+            MapMode.POINT -> {PointPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick})}
+            MapMode.POLYGON -> {
+                //LinePanel()
+            }
+            MapMode.LINE -> {
+                //PointPanel(viewModel=viewModel) { }
+            }
+
+        }
+
+
+
+}
+
+
+
