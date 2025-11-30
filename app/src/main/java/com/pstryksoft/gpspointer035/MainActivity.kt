@@ -516,7 +516,14 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                     }
                     when (selectedTab){
                         0 -> {
-                            AR_Screen(viewModel = mainVM)
+
+                            when(mainVM.locationIsReadyAR){
+                                true -> {
+                                    AR_Screen(viewModel = mainVM)
+                                }
+                                false -> {}
+                            }
+
                         }
 
                         1 ->HomeScreen(onClick = {

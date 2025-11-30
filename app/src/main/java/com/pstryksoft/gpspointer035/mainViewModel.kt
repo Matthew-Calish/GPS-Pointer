@@ -33,7 +33,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.AndroidViewModel
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.SphericalUtil
 import kotlinx.coroutines.flow.Flow
@@ -93,22 +95,24 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
     lateinit var sensorManager: SensorManager
     var accelerometer: Sensor? = null
     var magnetometer: Sensor? = null
+    var gyro: Sensor? = null
 
     @SuppressLint("ServiceCast")
     fun setupSensors(context: Context) {
         // Poprawne uzyskanie SensorManager (API 23+)
         sensorManager = context.getSystemService(SensorManager::class.java)
 
+        gyro = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
         accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         magnetometer = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
     }
-
 
 
     val Context.dataStore by preferencesDataStore(name = "settings")
     private val WORDS_KEY = stringSetPreferencesKey("saved_words")
     private var wordsString:String = ""
     //save project name
+
     suspend fun saveWords(context: Context, wordsString: String) {
         context.dataStore.edit { preferences ->
             val currentWords = preferences[WORDS_KEY]?.toMutableSet() ?: mutableSetOf()
@@ -118,6 +122,7 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
             preferences[WORDS_KEY] = currentWords
         }
     }
+
     //remove project name
     suspend fun removeWord(context: Context, wordToRemove: String) {
         context.dataStore.edit { preferences ->
@@ -155,15 +160,22 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
         markers.clear()
     }
 
+    var locationIsReadyAR by mutableStateOf(false)
 
     lateinit var fusedLocationProviderClient: FusedLocationProviderClient
 
     var locationCallback: LocationCallback = object : LocationCallback() {
+
         override fun onLocationResult(locationResult: LocationResult) {
+
             super.onLocationResult(locationResult)
             locationResult ?: return
 
+            val loc = locationResult.lastLocation ?: return
 
+            if (loc.accuracy < 20f) {
+                locationIsReadyAR = true
+            }
 
             for (location in locationResult.locations) {
                 if(isLongMesOn){
