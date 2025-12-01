@@ -1,11 +1,16 @@
 package com.pstryksoft.gpspointer035
 
 import android.annotation.SuppressLint
+import android.app.LocaleConfig
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.LocationManager
 import android.location.OnNmeaMessageListener
 import android.net.Uri
@@ -23,10 +28,13 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.Icon
@@ -43,11 +51,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.observe
+import dev.romainguy.kotlin.math.Float3
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -65,7 +79,12 @@ import com.pstryksoft.gpspointer035.database.funs.loadProjectMeta
 import com.pstryksoft.gpspointer035.database.funs.saveFeaturesGeoJson
 import com.pstryksoft.gpspointer035.database.funs.saveProjectMeta
 import com.pstryksoft.gpspointer035.dialogs.AddProjectDialog
+import com.pstryksoft.gpspointer035.screens.AR_Screen
+import com.pstryksoft.gpspointer035.screens.DataScreen
+import com.pstryksoft.gpspointer035.screens.HomeScreen
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
+import io.github.sceneview.collision.Quaternion
+import io.github.sceneview.collision.Vector3
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -76,13 +95,15 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import kotlin.math.asin
+import kotlin.math.atan2
 
 
 
 
 
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), SensorEventListener {
 
     private val mainVM: MainViewModel by viewModels{
         ViewModelProvider.AndroidViewModelFactory.getInstance(application)
@@ -102,25 +123,131 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+
         if (mainVM.locationRequired){
             startLocationUpdates()
             mainVM.startTrackingSatellites(this)
         }
 
+        mainVM.accelerometer?.let { sensor ->
+            // Użyj bezpośrednio mainVM.sensorManager zamiast mainVM.getSensorManager()
+            mainVM.sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
+        }
+
+        // Zamiast mainVM.getMagnetometer()?.let { ... } użyj bezpośrednio mainVM.magnetometer
+        mainVM.magnetometer?.let { sensor ->
+            mainVM.sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
+        }
+
     }
-/*
+
     override fun onPause() {
         super.onPause()
+//        mainVM.locationCallback.let {
+//            mainVM.fusedLocationProviderClient.removeLocationUpdates(it)
+//        }
+
         mainVM.locationCallback.let {
             mainVM.fusedLocationProviderClient.removeLocationUpdates(it)
         }
-    }
-*/
-    //test
-    //sada
-    //asdasd
-    //gbgbj
 
+        mainVM.sensorManager.unregisterListener(this)
+        Log.d("Sensors", "Sensors unregistered")
+
+    }
+
+
+
+
+    private val gravityMatrix = FloatArray(3)
+    private val geomagneticMatrix = FloatArray(3)
+
+    override fun onSensorChanged(event: SensorEvent) {
+//        Log.d("AR_HEADING", "Sensor changed")
+        // Sprawdzamy, który sensor wysłał dane
+        if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+            // Kopiujemy dane do naszej tablicy gravityMatrix
+            System.arraycopy(event.values, 0, gravityMatrix, 0, event.values.size)
+        } else if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) {
+            // Kopiujemy dane do naszej tablicy geomagneticMatrix
+            System.arraycopy(event.values, 0, geomagneticMatrix, 0, event.values.size)
+        }
+
+        // Wywołujemy funkcję obliczającą orientację
+        calculateOrientation()
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+        // Możesz logować zmiany dokładności lub ignorować tę metodę
+        Log.d("LatLngDebug", "Accuracy changed for ${sensor?.name}: $accuracy")
+    }
+
+    private var currentHeading = 0f // Zapisany aktualny kąt azymutu
+
+    private fun calculateOrientation() {
+
+        val R = FloatArray(9) // Macierz rotacji
+        val I = FloatArray(9) // Macierz inklinacji (niewykorzystana, ale wymagana)
+
+        // 1. Oblicz macierz rotacji na podstawie danych z sensorów
+
+        val success = SensorManager.getRotationMatrix(
+            R, // Macierz wyjściowa
+            I, // Macierz inklinacji (może być null, ale lepiej podać tablicę)
+            gravityMatrix,
+            geomagneticMatrix
+        )
+
+        if (success) {
+
+            val orientationAngles = FloatArray(3)
+
+            // 2. Przekształć macierz rotacji na kąty Eulera (radiany)
+            SensorManager.getOrientation(R, orientationAngles)
+
+            // orientationAngles[0] to azymut (Yaw) w radianach
+            // orientationAngles[1] to pitch (przechył)
+            // orientationAngles[2] to roll (toczenie)
+
+            // Przekształć azymut na stopnie
+            val radians = orientationAngles[0]
+            var degrees = Math.toDegrees(radians.toDouble()).toFloat()
+
+            // Zmień zakres z (-180, 180) na (0, 360), gdzie 0 to Północ
+            if (degrees < 0) {
+                degrees += 360
+            }
+
+            // Zapisz azymut (heading), np. 0 to Północ, 90 to Wschód
+            currentHeading = degrees
+
+            // Tutaj wywołaj funkcję korygującą scenę
+            correctArSceneOrientation(currentHeading)
+        }
+        else{
+            Log.d("AR_HEADING", "Getrotationmatrix blad")
+        }
+    }
+
+
+    fun correctArSceneOrientation(currentHeading: Float) {
+        // Sprawdzamy, czy kąt korekcyjny jest już ustawiony
+        if (mainVM.rotationCorrectionAngle == null) {
+
+            // Zapisujemy azymut (kierunek Północy), gdy AR zaczyna śledzić
+            val initialHeading = currentHeading
+
+            // Kąt obrotu, który jest stałą korekcyjną na czas trwania sesji
+            // Ten kąt PÓŹNIEJ OBRÓCI punkty z układu geo (+Z=Północ) do układu AR (+Z=Kamera)
+
+//            mainVM.rotationCorrectionAngle = initialHeading
+
+            Log.d("AR Compass", "Initial AR Heading set to: $initialHeading")
+        }
+        else{
+//            Log.d("AR_HEADING", "Blad")
+        }
+    }
 
     @SuppressLint("MissingPermission")
     private fun startLocationUpdates() {
@@ -325,8 +452,47 @@ class MainActivity : ComponentActivity() {
         Toast.makeText(this@MainActivity, R.string.markerClr, Toast.LENGTH_SHORT).show()
     }
 
+    private fun orientWorldNode(azimuth: Float) {
+        // Azymut to kąt od północy. Chcemy obrócić nasz świat wirtualny,
+        // aby jego oś -Z (kierunek "do przodu") wskazywała północ.
+        // Domyślnie oś -Z sceny wskazuje kierunek, w którym patrzyła kamera na starcie.
+        // Obrót wykonujemy wokół osi Y (oś pionowa, "w górę").
+
+
+        val rotationAngle = -azimuth
+
+        val rotationQuaternion = Quaternion.axisAngle(Vector3.up(), rotationAngle)
+        mainVM.rotation = rotationQuaternion.toEulerAngles()
+
+        mainVM.isWorldNodeOriented = true
+    }
+
+    fun Quaternion.toEulerAngles(): Float3 {
+        // Konwersja quaternion -> Euler (radiany)
+        val ysqr = y * y
+
+        // roll (X)
+        val t0 = 2f * (w * x + y * z)
+        val t1 = 1f - 2f * (x * x + ysqr)
+        val roll = atan2(t0, t1)
+
+        // pitch (Y)
+        var t2 = 2f * (w * y - z * x)
+        t2 = t2.coerceIn(-1f, 1f)
+        val pitch = asin(t2)
+
+        // yaw (Z)
+        val t3 = 2f * (w * z + x * y)
+        val t4 = 1f - 2f * (ysqr + z * z)
+        val yaw = atan2(t3, t4)
+
+        return Float3(roll, pitch, yaw)
+    }
+
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
 
         val context = applicationContext
@@ -353,9 +519,30 @@ class MainActivity : ComponentActivity() {
 
 
 
+
+//        mainVM.setupSensors(context = this)
+
+
+
         setContent {
-            val pagerState = rememberPagerState(initialPage = 0) { 2 }
+
+            mainVM.orientationAngles.observe(this) { angles ->
+
+                if (!mainVM.isWorldNodeOriented && mainVM.arSessionIsTracking) {
+                    val azimuth = angles[0] // Azymut w stopniach
+                    Log.d("LatLngDebug", "Azimuth: $azimuth")
+                    orientWorldNode(azimuth)
+
+                }
+            }
+
+            val configuration = LocalConfiguration.current
+            val screenWidth = configuration.screenWidthDp
+            val screenHeight = configuration.screenHeightDp
+
+            val pagerState = rememberPagerState(initialPage = 1) { 2 }
             var selectedTab by remember{ mutableIntStateOf(pagerState.currentPage) }
+
 
             val savedWords by mainVM.getWords(this).collectAsState(initial = emptyList())
             val context = LocalContext.current
@@ -372,6 +559,11 @@ class MainActivity : ComponentActivity() {
             }
 
             val tabItems = listOf(
+                TabItem(
+                    title = "AR",
+                    selectedIcon = Icons.Filled.CameraAlt,
+                    unselectedIcon = Icons.Outlined.CameraAlt
+                ),
                 TabItem(
                     title = "Measure",
                     selectedIcon = Icons.Filled.LocationOn,
@@ -417,13 +609,20 @@ class MainActivity : ComponentActivity() {
 
                 Column(modifier = Modifier.fillMaxSize()){
 
-                    TabRow(selectedTabIndex = selectedTab, modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+                    TabRow(
+                        selectedTabIndex = selectedTab,
+                        modifier = Modifier
+                            .background(MaterialTheme.colorScheme.background)
+                            .padding(top = (screenHeight*0.05).dp)
+                    ) {
                         tabItems.forEachIndexed { index, tabItem ->
                             Tab(
                                 selected = (index == selectedTab),
                                 onClick = { selectedTab = index },
                                 text = {
-                                    Text(text = tabItem.title)
+                                    Text(
+                                        text = tabItem.title,
+                                        color = Color.LightGray)
                                 },
                                 icon = {
                                     Icon(
@@ -432,16 +631,31 @@ class MainActivity : ComponentActivity() {
                                         else{
                                             tabItem.unselectedIcon
                                         },
+                                        tint = Color.LightGray,
                                         contentDescription = tabItem.title)
-                                }
+                                },
+
                             )
                         }
                     }
                     when (selectedTab){
-                        0 ->HomeScreen(onClick = {
+                        0 -> {
 
-                            //TODO sprawdzenie czyy projekt jest wczytany, toast że dodano punkt
+                            when(mainVM.locationIsReadyAR){
+                                true -> {
+
+
+
+                                    AR_Screen(viewModel = mainVM)
+                                }
+                                false -> {}
+                            }
+
+                        }
+
+                        1 ->HomeScreen(onClick = {
                             mainVM.fileContent = "${mainVM.currentLocation.latitude};${mainVM.currentLocation.longitude};${mainVM.altitude}\n"
+
                             cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(mainVM.currentLocation, 18f))
 
 
@@ -458,7 +672,8 @@ class MainActivity : ComponentActivity() {
                         onLongClick = {
                             startLongMeasurement()
                         },
-                        onClearClick = {clearMarkers()},
+                        onClearClick = {
+                            clearMarkers() },
                         onStopClick = {
                             stopLongMeasurement()
                         },
@@ -466,7 +681,7 @@ class MainActivity : ComponentActivity() {
 
 
 
-                        1-> DataScreen(
+                        2-> DataScreen(
                             projects = mainVM.projectList,
                             onAddProject = {
                                 mainVM.showAddProject = true

@@ -1,4 +1,4 @@
-package com.pstryksoft.gpspointer035.Screens
+package com.pstryksoft.gpspointer035.screens
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.ExperimentalFoundationApi
