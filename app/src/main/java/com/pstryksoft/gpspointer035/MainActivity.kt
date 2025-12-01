@@ -69,8 +69,7 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.MapsInitializer
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.maps.android.compose.rememberCameraPositionState
-import com.pstryksoft.gpspointer035.Screens.DataScreen
-import com.pstryksoft.gpspointer035.Screens.HomeScreen
+
 import com.pstryksoft.gpspointer035.database.GeoFeature
 import com.pstryksoft.gpspointer035.database.Geometry
 import com.pstryksoft.gpspointer035.database.funs.loadFeaturesGeoJson

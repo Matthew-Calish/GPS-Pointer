@@ -22,8 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pstryksoft.gpspointer035.MainViewModel
 import com.pstryksoft.gpspointer035.R
-import com.pstryksoft.gpspointer035.Screens.CoordinatesCard
-import com.pstryksoft.gpspointer035.Screens.SatelliteCard
+import com.pstryksoft.gpspointer035.screens.CoordinatesCard
+import com.pstryksoft.gpspointer035.screens.SatelliteCard
+
 
 @Composable
 fun LinePanel(viewModel: MainViewModel, onAddPoint:()-> Unit, onLongClick:()-> Unit) {
