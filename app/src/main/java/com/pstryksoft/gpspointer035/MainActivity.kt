@@ -57,19 +57,25 @@ import com.google.android.gms.maps.model.CameraPosition
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.pstryksoft.gpspointer035.Screens.DataScreen
 import com.pstryksoft.gpspointer035.Screens.HomeScreen
-import com.pstryksoft.gpspointer035.database.ProjectMeta
+import com.pstryksoft.gpspointer035.database.GeoFeature
+import com.pstryksoft.gpspointer035.database.Geometry
+import com.pstryksoft.gpspointer035.database.funs.loadFeaturesGeoJson
+import com.pstryksoft.gpspointer035.database.funs.loadProjectIds
+import com.pstryksoft.gpspointer035.database.funs.loadProjectMeta
+import com.pstryksoft.gpspointer035.database.funs.saveFeaturesGeoJson
+import com.pstryksoft.gpspointer035.database.funs.saveProjectMeta
+import com.pstryksoft.gpspointer035.dialogs.AddProjectDialog
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
-import kotlin.toString
 
 
 
@@ -88,6 +94,8 @@ class MainActivity : ComponentActivity() {
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO
     )
+
+
 
     private var longMeasurementJob: Job? = null
 
@@ -162,7 +170,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         //altitude
-        val myLocationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val myLocationManager = getSystemService(LOCATION_SERVICE) as LocationManager
 
 
         LaunchedEffect(Unit) {
@@ -320,13 +328,40 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val context = applicationContext
+
+
         MapsInitializer.initialize(this, MapsInitializer.Renderer.LATEST){}
+
+        //load projects
+
+        val projectsDir = File(this.filesDir, "projects")
+        val ids = loadProjectIds(projectsDir)
+        if (ids.isNotEmpty()){
+            mainVM.projectIDsToLoad =  ids as MutableList<String>
+            lifecycleScope.launch {
+                mainVM.projectIDsToLoad.forEach { id->
+                    loadProjectMeta(context, id)?.let { meta ->
+                        mainVM.projectList.add(meta)
+                    }
+
+                }
+            }
+        }
+
+
+
+
         setContent {
             val pagerState = rememberPagerState(initialPage = 0) { 2 }
             var selectedTab by remember{ mutableIntStateOf(pagerState.currentPage) }
 
             val savedWords by mainVM.getWords(this).collectAsState(initial = emptyList())
             val context = LocalContext.current
+
+
+
 
             mainVM.fusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(this)
             Location(this@MainActivity)
@@ -358,6 +393,28 @@ class MainActivity : ComponentActivity() {
 
 
             GPSpointer035Theme {
+
+
+                if(mainVM.showAddProject){
+                    AddProjectDialog(
+                        onConfirm = {projectMeta ->
+                            mainVM.projectList.add(projectMeta)
+                            var succes = false
+                            lifecycleScope.launch {
+                                succes = saveProjectMeta(context, projectMeta.id, projectMeta.name, projectMeta.author, projectMeta.description, projectMeta.createdAt, projectMeta.modifiedAt, projectMeta.crs, projectMeta.version)
+                            }
+
+
+                            mainVM.showAddProject = false
+                                    },
+                        onDismiss = {mainVM.showAddProject = false}
+                    )
+                }
+
+
+
+
+
                 Column(modifier = Modifier.fillMaxSize()){
 
                     TabRow(selectedTabIndex = selectedTab, modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
@@ -382,9 +439,20 @@ class MainActivity : ComponentActivity() {
                     }
                     when (selectedTab){
                         0 ->HomeScreen(onClick = {
+
+                            //TODO sprawdzenie czyy projekt jest wczytany, toast że dodano punkt
                             mainVM.fileContent = "${mainVM.currentLocation.latitude};${mainVM.currentLocation.longitude};${mainVM.altitude}\n"
                             cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(mainVM.currentLocation, 18f))
-                            appendTextFileInDocuments(this@MainActivity, mainVM.fileName, mainVM.fileContent)
+
+
+                            //appendTextFileInDocuments(this@MainActivity, mainVM.fileName, mainVM.fileContent)
+                            val point = Geometry.Point(mainVM.currentLocation)
+                            mainVM.addFeature(GeoFeature(mainVM.projectFeaturesMaxId, point))
+                            lifecycleScope.launch {
+                                saveFeaturesGeoJson(context,
+                                    mainVM.currentProjectMeta.value?.id ?: java.util.UUID.randomUUID().toString(), mainVM.currentFeatures)
+                            }
+
                             mainVM.addMarker(mainVM.currentLocation)
                         },
                         onLongClick = {
@@ -401,24 +469,26 @@ class MainActivity : ComponentActivity() {
                         1-> DataScreen(
                             projects = mainVM.projectList,
                             onAddProject = {
-                                mainVM.projectList.add(
-                                    ProjectMeta(
-                                        id = (mainVM.projectID).toString(),
-                                        name = "NowyProjekt",
-                                        author = "Patryk",
-                                        description = "Pierwszy projekt",
-                                        createdAt = 1755800662578L,
-                                        modifiedAt = 1755800662578L,
-                                        crs = "EPSG",
-                                        version = 1)
-                                )
-
-
-                                mainVM.projectID+=1
+                                mainVM.showAddProject = true
                             },
                             onImportProject = {},
                             onDeleteProject = {},
-                            onLoadProject = {}
+                            onLoadProject = {project ->
+                                mainVM.currentProjectMeta.value = project
+                                lifecycleScope.launch {
+                                    if (mainVM.currentProjectMeta.value != null){
+                                        val features = loadFeaturesGeoJson(context, mainVM.currentProjectMeta.value!!.id )
+                                        if(!features.isNullOrEmpty()){
+                                            mainVM.currentFeatures =  features as MutableList<GeoFeature>
+                                        }
+
+
+
+                                    }
+
+                                }
+
+                            }
                         )
 
 

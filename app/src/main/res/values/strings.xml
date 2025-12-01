@@ -41,4 +41,5 @@
     <string name="stop">Stop</string>
     <string name="LongMes">Long Measurement</string>
     <string name="longMesError">No location update registered</string>
+    <string name="mode_point">Point</string>
 </resources>

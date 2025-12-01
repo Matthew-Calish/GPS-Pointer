@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.datastore.preferences.core.edit
@@ -31,13 +32,21 @@ import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.MarkerOptions
+import com.google.android.gms.maps.model.PolygonOptions
+import com.google.android.gms.maps.model.PolylineOptions
 import com.google.maps.android.SphericalUtil
+import com.pstryksoft.gpspointer035.database.GeoFeature
 import com.pstryksoft.gpspointer035.database.ProjectMeta
+import com.pstryksoft.gpspointer035.database.funs.loadProjectIds
+import com.pstryksoft.gpspointer035.database.toGoogleMapsObject
+import com.pstryksoft.gpspointer035.panels.MapMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 import java.util.concurrent.Executors
 import kotlin.math.atan2
@@ -53,7 +62,7 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
 
     var currentLocation by mutableStateOf(LatLng(0.toDouble(), 0.toDouble()))
     var altitude by mutableDoubleStateOf((0.toDouble()))
-    var accuracy by mutableFloatStateOf(0f)
+    var accuracy by mutableDoubleStateOf(0.0)
     var longMesAccuracy by mutableFloatStateOf(0f)
     var geoidHeight by mutableFloatStateOf(0f)
     var pointCounter: Int = 0
@@ -61,6 +70,41 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
     var fileContent  by mutableStateOf("")
     var markers = mutableStateListOf<LatLng>()
 
+
+
+    //migracja na GeoFeatures
+
+    var currentFeatures = mutableListOf<GeoFeature>()
+
+    fun addFeature(feature: GeoFeature) {
+        currentFeatures += feature
+    }
+
+    fun removeFeature(id: String) {
+        currentFeatures.removeAll { it.id == id }
+    }
+    var projectFeaturesMaxId by mutableStateOf("xws2asd")
+
+
+
+
+
+    //DIALOGS
+    var showAddProject by mutableStateOf(false)
+    var noProjectDial by mutableStateOf(false)
+
+
+    //project meta
+    var projectIDsToLoad = mutableListOf<String>()
+    var projectList = mutableStateListOf<ProjectMeta>()
+    var currentProjectMeta = mutableStateOf<ProjectMeta?>(null)
+
+    var projectID by mutableStateOf("")
+
+
+
+
+    //old
     val locationList = mutableListOf<Location>()
     var isLongMesOn by mutableStateOf(false)
 
@@ -73,28 +117,17 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
     var polygonVisibility by mutableStateOf(false)
 
 
+
+    var showModePanel by mutableStateOf(false)
+    var currentMode by mutableStateOf(MapMode.POINT)
+
+
     var timeHour by mutableIntStateOf(0)
     var timeMinutes by mutableIntStateOf(0)
     var timeSeconds by mutableIntStateOf(0)
 
-    var projectID by mutableIntStateOf(51)
 
-    var projectList = mutableStateListOf<ProjectMeta>().apply {
-        addAll(
-            List(50) { index ->
-                ProjectMeta(
-                    id = (index + 1).toString(),
-                    name = "Projekt1",
-                    author = "Patryk",
-                    description = "Pierwszy projekt",
-                    createdAt = 1755800662578L,
-                    modifiedAt = 1755800662578L,
-                    crs = "EPSG",
-                    version = 1
-                )
-            }
-        )
-    }
+
 
 
 
@@ -183,7 +216,7 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
                 }
                 currentLocation = LatLng(location.latitude, location.longitude)
                 altitude = location.altitude
-                accuracy = location.accuracy
+                accuracy = location.accuracy.toDouble()
             }
         }
     }
@@ -380,6 +413,5 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
 
 
 
-    val myColor: Color = Color(android.graphics.Color.parseColor("#89e0a8"))
 
 }
