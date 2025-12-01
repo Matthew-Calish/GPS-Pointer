@@ -55,10 +55,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.observe
+import dev.romainguy.kotlin.math.Float3
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -70,6 +73,8 @@ import com.pstryksoft.gpspointer035.screens.AR_Screen
 import com.pstryksoft.gpspointer035.screens.DataScreen
 import com.pstryksoft.gpspointer035.screens.HomeScreen
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
+import io.github.sceneview.collision.Quaternion
+import io.github.sceneview.collision.Vector3
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -79,6 +84,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.io.OutputStream
+import kotlin.math.asin
+import kotlin.math.atan2
 
 
 //TODO:
@@ -104,6 +111,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+
         if (mainVM.locationRequired){
             startLocationUpdates()
             mainVM.startTrackingSatellites(this)
@@ -165,10 +173,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private var currentHeading = 0f // Zapisany aktualny kąt azymutu
 
     private fun calculateOrientation() {
+
         val R = FloatArray(9) // Macierz rotacji
         val I = FloatArray(9) // Macierz inklinacji (niewykorzystana, ale wymagana)
 
         // 1. Oblicz macierz rotacji na podstawie danych z sensorów
+
         val success = SensorManager.getRotationMatrix(
             R, // Macierz wyjściowa
             I, // Macierz inklinacji (może być null, ale lepiej podać tablicę)
@@ -177,7 +187,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         )
 
         if (success) {
+
             val orientationAngles = FloatArray(3)
+
             // 2. Przekształć macierz rotacji na kąty Eulera (radiany)
             SensorManager.getOrientation(R, orientationAngles)
 
@@ -216,9 +228,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             // Kąt obrotu, który jest stałą korekcyjną na czas trwania sesji
             // Ten kąt PÓŹNIEJ OBRÓCI punkty z układu geo (+Z=Północ) do układu AR (+Z=Kamera)
 
-            mainVM.rotationCorrectionAngle = initialHeading
+//            mainVM.rotationCorrectionAngle = initialHeading
 
-            Log.d("LatLngDebug", "Initial AR Heading set to: $initialHeading")
+            Log.d("AR Compass", "Initial AR Heading set to: $initialHeading")
         }
         else{
 //            Log.d("AR_HEADING", "Blad")
@@ -428,14 +440,65 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         Toast.makeText(this@MainActivity, R.string.markerClr, Toast.LENGTH_SHORT).show()
     }
 
+    private fun orientWorldNode(azimuth: Float) {
+        // Azymut to kąt od północy. Chcemy obrócić nasz świat wirtualny,
+        // aby jego oś -Z (kierunek "do przodu") wskazywała północ.
+        // Domyślnie oś -Z sceny wskazuje kierunek, w którym patrzyła kamera na starcie.
+        // Obrót wykonujemy wokół osi Y (oś pionowa, "w górę").
+
+
+        val rotationAngle = -azimuth
+
+        val rotationQuaternion = Quaternion.axisAngle(Vector3.up(), rotationAngle)
+        mainVM.rotation = rotationQuaternion.toEulerAngles()
+
+        mainVM.isWorldNodeOriented = true
+    }
+
+    fun Quaternion.toEulerAngles(): Float3 {
+        // Konwersja quaternion -> Euler (radiany)
+        val ysqr = y * y
+
+        // roll (X)
+        val t0 = 2f * (w * x + y * z)
+        val t1 = 1f - 2f * (x * x + ysqr)
+        val roll = atan2(t0, t1)
+
+        // pitch (Y)
+        var t2 = 2f * (w * y - z * x)
+        t2 = t2.coerceIn(-1f, 1f)
+        val pitch = asin(t2)
+
+        // yaw (Z)
+        val t3 = 2f * (w * z + x * y)
+        val t4 = 1f - 2f * (ysqr + z * z)
+        val yaw = atan2(t3, t4)
+
+        return Float3(roll, pitch, yaw)
+    }
+
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
         MapsInitializer.initialize(this, MapsInitializer.Renderer.LATEST){}
 
-        mainVM.setupSensors(context = this)
+//        mainVM.setupSensors(context = this)
+
+
 
         setContent {
+
+            mainVM.orientationAngles.observe(this) { angles ->
+
+                if (!mainVM.isWorldNodeOriented && mainVM.arSessionIsTracking) {
+                    val azimuth = angles[0] // Azymut w stopniach
+                    Log.d("LatLngDebug", "Azimuth: $azimuth")
+                    orientWorldNode(azimuth)
+
+                }
+            }
 
             val configuration = LocalConfiguration.current
             val screenWidth = configuration.screenWidthDp
@@ -519,6 +582,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
                             when(mainVM.locationIsReadyAR){
                                 true -> {
+
+
+
                                     AR_Screen(viewModel = mainVM)
                                 }
                                 false -> {}

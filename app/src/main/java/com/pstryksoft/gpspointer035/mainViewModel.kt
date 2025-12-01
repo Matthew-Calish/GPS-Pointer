@@ -9,6 +9,8 @@ import android.content.Context.SENSOR_SERVICE
 import android.content.Intent
 import android.database.Cursor
 import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.GnssStatus
 import android.location.Location
@@ -16,6 +18,7 @@ import android.location.LocationManager
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.compose.runtime.getValue
@@ -26,11 +29,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.type
 import androidx.core.content.ContextCompat.getSystemService
+import androidx.core.graphics.values
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.MutableLiveData
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -38,6 +44,9 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.SphericalUtil
+import io.github.sceneview.collision.Quaternion
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.node.Node
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,7 +60,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 
-class MainViewModel(application: Application): AndroidViewModel(application) {
+class MainViewModel(application: Application): AndroidViewModel(application), SensorEventListener {
     private val _modelData = MutableStateFlow(0)
     val modelData = _modelData.asStateFlow()
 
@@ -90,22 +99,99 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
     var defaultModel by mutableStateOf("models/ball.glb")
 
     var arSessionIsTracking by mutableStateOf(false)
+    var isWorldNodeOriented by mutableStateOf(false)
     var rotationCorrectionAngle by mutableStateOf<Float?>(null)
+//    var rotationQuaternion by mutableStateOf<Quaternion?>(null)
+    var rotation by mutableStateOf<Rotation?>(null)
 
-    lateinit var sensorManager: SensorManager
-    var accelerometer: Sensor? = null
-    var magnetometer: Sensor? = null
-    var gyro: Sensor? = null
-
-    @SuppressLint("ServiceCast")
-    fun setupSensors(context: Context) {
-        // Poprawne uzyskanie SensorManager (API 23+)
-        sensorManager = context.getSystemService(SensorManager::class.java)
-
-        gyro = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
-        accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-        magnetometer = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+    val sensorManager: SensorManager by lazy {
+        application.getSystemService(SENSOR_SERVICE) as SensorManager
     }
+    val accelerometer: Sensor? by lazy {
+        sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    }
+    val magnetometer: Sensor? by lazy {
+        sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+    }
+
+    private val accelerometerReading = FloatArray(3)
+    private val magnetometerReading = FloatArray(3)
+
+    private val rotationMatrix = FloatArray(9)
+    val orientationAngles = MutableLiveData<FloatArray>() // Używamy LiveData, by UI mogło obserwować zmiany
+
+    init {
+        startOrientationUpdates()
+    }
+
+    fun startOrientationUpdates() {
+
+        accelerometer?.let { accel ->
+            sensorManager.registerListener(this, accel, SensorManager.SENSOR_DELAY_UI)
+        }
+
+        magnetometer?.also { magneticField ->
+            sensorManager.registerListener(this, magneticField, SensorManager.SENSOR_DELAY_UI)
+        }
+    }
+
+    fun stopOrientationUpdates() {
+        sensorManager.unregisterListener(this)
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+
+        // 1. Zapisz dane z odpowiedniego czujnika
+        if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+
+            System.arraycopy(event.values, 0, accelerometerReading, 0, accelerometerReading.size)
+
+        } else if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) {
+
+            System.arraycopy(event.values, 0, magnetometerReading, 0, magnetometerReading.size)
+        }
+
+        // 2. Oblicz nową orientację
+        updateOrientationAngles()
+    }
+
+    override fun onAccuracyChanged(p0: Sensor?, p1: Int) {
+        Log.d("LatLngDebug", "Accuracy changed for ${p0?.name}: $accuracy")
+    }
+
+
+    private fun updateOrientationAngles() {
+
+        // 3. Pobierz macierz rotacji
+        SensorManager.getRotationMatrix(rotationMatrix, null, accelerometerReading, magnetometerReading)
+
+        // 4. Pobierz kąty orientacji z macierzy rotacji
+        val angles = FloatArray(3)
+        SensorManager.getOrientation(rotationMatrix, angles)
+
+        // 5. Zaktualizuj LiveData
+        // Kąty są w radianach, możemy je zamienić na stopnie
+
+        val degrees = angles.map { Math.toDegrees(it.toDouble()).toFloat() }.toFloatArray()
+        orientationAngles.value = degrees
+
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+
+        stopOrientationUpdates()
+    }
+
+//    @SuppressLint("ServiceCast")
+//    fun setupSensors(context: Context) {
+//        // Poprawne uzyskanie SensorManager (API 23+)
+//        sensorManager = context.getSystemService(SensorManager::class.java)
+//
+//        gyro = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+//        accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+//        magnetometer = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+//    }
 
 
     val Context.dataStore by preferencesDataStore(name = "settings")
@@ -393,5 +479,6 @@ class MainViewModel(application: Application): AndroidViewModel(application) {
 
 
     val myColor: Color = Color(android.graphics.Color.parseColor("#89e0a8"))
+
 
 }
