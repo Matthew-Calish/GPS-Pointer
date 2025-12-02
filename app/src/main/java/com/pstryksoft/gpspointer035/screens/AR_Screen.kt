@@ -125,10 +125,24 @@ fun AR_Screen(viewModel: MainViewModel){
 
             val worldNode = Node(engine)
             worldNode.position = Float3(0f, 0f, 0f)
+
             worldNode.isPositionEditable = true
             worldNode.isRotationEditable = true
             worldNode.isScaleEditable = true
 
+            val helpCube = CubeNode(
+                engine = engine,
+                size = Float3(0.2f,0.2f,0.2f),
+                materialInstance = materialLoader.createColorInstance(Color.Yellow)
+
+            ).apply {
+//                parent = worldNode
+                position = Float3(0f, 0f, -1f)
+
+            }
+
+//            worldNode.addChildNode(helpCube)
+//            childNodes += helpCube
 
             LaunchedEffect(viewModel.isWorldNodeOriented) {
 
@@ -136,8 +150,12 @@ fun AR_Screen(viewModel: MainViewModel){
 
                     Log.d("LatLngDebug", "WorldNode oriented")
                     delay(7000)
+                    Log.d("LatLngDebug", "Correction: ${viewModel.rotationQuaternion!!}")
                     Log.d("LatLngDebug", "Rotation before correction "+worldNode.worldRotation.toString())
-                    worldNode.rotation = viewModel.rotation!!
+//                    worldNode.rotation = viewModel.rotation!!
+//                    worldNode.rotation = Float3(0f, -180f, 0f)
+                    worldNode.quaternion = viewModel.rotationQuaternion!!
+
                     Log.d("LatLngDebug", "Rotation after correction "+worldNode.worldRotation.toString())
                     childNodes += worldNode
                 }
@@ -318,49 +336,51 @@ fun AR_Screen(viewModel: MainViewModel){
                                     Position(-offset, 0f, 0f)
                                 )
 
-                                directions.forEachIndexed { index, pose ->
-
-                                    val cube = CubeNode(
-                                        engine = engine,
-                                        size = Float3(1f,1f,1f),
-                                        materialInstance =
-                                            when(index){
-                                                0 -> {
-                                                    materialLoader.createColorInstance(Color.Red)
-                                                }
-                                                else -> {
-                                                    materialLoader.createColorInstance(Color.Green)
-                                                }
-                                            }
-
-                                    ).apply {
-                                        position = Position(pose.x, pose.y, pose.z)
-                                    }
-
-                                    worldNode.addChildNode(cube)
-                                }
-
-
-//                                viewModel.markers.forEachIndexed { index, pointLatLng ->
+//                                directions.forEachIndexed { index, pose ->
 //
+//                                    val cube = CubeNode(
+//                                        engine = engine,
+//                                        size = Float3(0.5f,0.5f,0.5f),
+//                                        materialInstance =
+//                                            when(index){
+//                                                0 -> {
+//                                                    materialLoader.createColorInstance(Color.Red)
+//                                                }
+//                                                else -> {
+//                                                    materialLoader.createColorInstance(Color.Green)
+//                                                }
+//                                            }
 //
-//                                    val pose = latLngToPose(origin.value, pointLatLng)
+//                                    ).apply {
+//                                        parent = worldNode
+//                                        position = pose
 //
-//                                    val anchor = sessionState.value?.createAnchor(pose)
-//
-//                                    anchor?.let {
-//                                        val node = createAnchorNode(
-//                                            engine = engine,
-//                                            modelLoader = modelLoader,
-//                                            modelInstance = modelInstance,
-//                                            materialLoader = materialLoader,
-//                                            anchor = it,
-//                                            model = viewModel.defaultModel
-//                                        )
-////                                        childNodes += node
-//                                        worldNode.addChildNode(node)
 //                                    }
+//
+////                                    worldNode.addChildNode(cube)
 //                                }
+
+
+                                viewModel.markers.forEachIndexed { index, pointLatLng ->
+
+
+                                    val pose = latLngToPose(origin.value, pointLatLng)
+
+                                    val anchor = sessionState.value?.createAnchor(pose)
+
+                                    anchor?.let {
+                                        val node = createAnchorNode(
+                                            engine = engine,
+                                            modelLoader = modelLoader,
+                                            modelInstance = modelInstance,
+                                            materialLoader = materialLoader,
+                                            anchor = it,
+                                            model = viewModel.defaultModel
+                                        )
+//                                        childNodes += node
+                                        worldNode.addChildNode(node)
+                                    }
+                                }
 
                             },
                         contentAlignment = Alignment.Center
@@ -388,6 +408,7 @@ fun createAnchorNode(
     anchor: Anchor,
     model: String
 ): AnchorNode {
+
     val anchorNode = AnchorNode(engine = engine, anchor = anchor)
     val modelNode = ModelNode(
         modelInstance = modelInstance.apply {

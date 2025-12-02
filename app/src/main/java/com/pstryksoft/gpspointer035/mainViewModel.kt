@@ -166,6 +166,7 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     var rotationCorrectionAngle by mutableStateOf<Float?>(null)
 //    var rotationQuaternion by mutableStateOf<Quaternion?>(null)
     var rotation by mutableStateOf<Rotation?>(null)
+    var rotationQuaternion by mutableStateOf<dev.romainguy.kotlin.math.Quaternion?>(null)
 
     val sensorManager: SensorManager by lazy {
         application.getSystemService(SENSOR_SERVICE) as SensorManager

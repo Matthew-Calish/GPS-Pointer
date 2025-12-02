@@ -458,10 +458,13 @@ class MainActivity : ComponentActivity(), SensorEventListener {
         // Obrót wykonujemy wokół osi Y (oś pionowa, "w górę").
 
 
-        val rotationAngle = -azimuth
 
-        val rotationQuaternion = Quaternion.axisAngle(Vector3.up(), rotationAngle)
-        mainVM.rotation = rotationQuaternion.toEulerAngles()
+        val angleRad = Math.toRadians(-azimuth.toDouble()).toFloat()
+
+        mainVM.rotationQuaternion = dev.romainguy.kotlin.math.Quaternion.fromAxisAngle(Float3(0f, 1f, 0f), -azimuth)
+
+
+//        mainVM.rotation = rotationQuaternion.toEulerAngles()
 
         mainVM.isWorldNodeOriented = true
     }
@@ -527,9 +530,11 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
             mainVM.orientationAngles.observe(this) { angles ->
 
+                val azimuth = angles[0] // Azymut w stopniach
+                Log.d("LatLngDebug", "Azimuth: $azimuth")
+
                 if (!mainVM.isWorldNodeOriented && mainVM.arSessionIsTracking) {
-                    val azimuth = angles[0] // Azymut w stopniach
-                    Log.d("LatLngDebug", "Azimuth: $azimuth")
+
                     orientWorldNode(azimuth)
 
                 }
