@@ -57,6 +57,7 @@ import com.pstryksoft.gpspointer035.map.MapWithFeatures
 import com.pstryksoft.gpspointer035.panels.LinePanel
 import com.pstryksoft.gpspointer035.panels.MapMode
 import com.pstryksoft.gpspointer035.panels.PointPanel
+import com.pstryksoft.gpspointer035.panels.PolygonPanel
 
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -340,14 +341,19 @@ fun MapControlsPanel(
             }
         }
         when(viewModel.currentMode){
-            MapMode.POINT -> {PointPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick})}
+            MapMode.POINT -> {
+                PointPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick})
+            }
             MapMode.POLYGON -> {
-                //LinePanel()
+                PolygonPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick})
             }
             MapMode.LINE -> {
-                //PointPanel(viewModel=viewModel) { }
+                LinePanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick})
             }
 
+            MapMode.POLAR -> {
+
+            }
         }
 
 

@@ -91,6 +91,10 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
 
     )
 
+    var currentLineLength by mutableDoubleStateOf(0.0)
+    var currentArea by mutableDoubleStateOf(0.0)
+    var currentPerimeter by mutableDoubleStateOf(0.0)
+
 
 
     //migracja na GeoFeatures
@@ -104,7 +108,7 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     fun removeFeature(id: String) {
         currentFeatures.removeAll { it.id == id }
     }
-    var projectFeaturesMaxId by mutableStateOf("xws2asd")
+    var projectFeaturesMaxId by mutableIntStateOf(0)
 
 
 

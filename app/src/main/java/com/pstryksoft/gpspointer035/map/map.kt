@@ -71,7 +71,7 @@ fun MapWithFeatures(
                             clickable = true,
                             // strokeWidth i kolor możesz ustawić w opcjach Polyline, poniżej przykładowo:
                             // strokeWidth = 6f, // (jeśli API maps-compose wspiera)
-                            // strokeColor = ColorCompat...
+                             color = Color.Green
                         )
                     }
 
@@ -83,6 +83,9 @@ fun MapWithFeatures(
                             points = outer,
                             holes = holes,
                             clickable = true,
+                            strokeColor = Color.Green,
+                            fillColor = Color.Green.copy(alpha = 0.3f)
+
                             // strokeWidth, strokeColor, fillColor można ustawić jeśli potrzebne
                         )
                     }

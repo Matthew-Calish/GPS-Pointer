@@ -11,3 +11,25 @@ sealed class Geometry {
      */
     data class Polygon(val rings: List<List<LatLng>>) : Geometry()
 }
+
+
+
+
+fun Geometry.LineString.lengthMeters(): Double {
+    if (coords.size < 2) return 0.0
+
+    var total = 0.0
+    for (i in 0 until coords.size - 1) {
+        val start = coords[i]
+        val end = coords[i + 1]
+
+        val results = FloatArray(1)
+        android.location.Location.distanceBetween(
+            start.latitude, start.longitude,
+            end.latitude, end.longitude,
+            results
+        )
+        total += results[0]
+    }
+    return total
+}

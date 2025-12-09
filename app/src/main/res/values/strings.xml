@@ -42,4 +42,8 @@
     <string name="LongMes">Long Measurement</string>
     <string name="longMesError">No location update registered</string>
     <string name="mode_point">Point</string>
+    <string name="mode_line">Line</string>
+    <string name="mode_polygon">Polygon</string>
+    <string name="mode_polar">Polar</string>
+
 </resources>

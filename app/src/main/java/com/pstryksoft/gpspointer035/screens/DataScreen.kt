@@ -55,10 +55,10 @@ fun DataScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(onClick = onAddProject, modifier = Modifier.weight(1f)) {
-                        Text(text = "add project")
+                        Text(text = "Add project")
                     }
                     OutlinedButton(onClick = onImportProject, modifier = Modifier.weight(1f)) {
-                        Text(text = "import project")
+                        Text(text = "Import project")
                     }
                 }
 
@@ -68,7 +68,7 @@ fun DataScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(text = "Brak projektów", style = MaterialTheme.typography.bodyMedium)
+                        Text(text = "No project jet", style = MaterialTheme.typography.bodyMedium)
                     }
                 } else {
                     LazyColumn(
@@ -101,7 +101,7 @@ fun DataScreen(
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         val desc = project.description?.takeIf { it.isNotBlank() }
-                                            ?: "Brak opisu"
+                                            ?: "No description"
                                         Text(
                                             text = desc,
                                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
@@ -123,7 +123,7 @@ fun DataScreen(
                                                 vertical = 6.dp
                                             )
                                         ) {
-                                            Text("load")
+                                            Text("Load")
                                         }
 
                                         IconButton(
@@ -158,7 +158,7 @@ fun DataScreen(
                         Spacer(Modifier.height(8.dp))
 
                         Text(
-                            text = selected.description?.ifBlank { "Brak opisu" } ?: "Brak opisu",
+                            text = selected.description?.ifBlank { "No description" } ?: "No description",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Spacer(Modifier.height(12.dp))

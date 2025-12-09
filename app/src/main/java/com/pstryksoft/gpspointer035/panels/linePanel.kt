@@ -27,25 +27,52 @@ import com.pstryksoft.gpspointer035.screens.SatelliteCard
 
 
 @Composable
-fun LinePanel(viewModel: MainViewModel, onAddPoint:()-> Unit, onLongClick:()-> Unit) {
+fun LinePanel(
+    viewModel: MainViewModel,
+    onAddPoint: () -> Unit,
+    onLongClick: () -> Unit
+) {
     Row(modifier = Modifier.padding(1.dp)) {
+
         CoordinatesCard(
             latitude = viewModel.currentLocation.latitude,
             longitude = viewModel.currentLocation.longitude,
             altitude = viewModel.altitude,
-            accuracy = viewModel.accuracy ,
+            accuracy = viewModel.accuracy,
             modifier = Modifier.weight(0.45f)
         )
 
-        Column(modifier = Modifier
-            .weight(0.55f)
-            .padding(start = 1.dp)) {
+        Column(
+            modifier = Modifier
+                .weight(0.55f)
+                .padding(start = 1.dp)
+        ) {
+
             SatelliteCard(
                 connectedSatellitesCount = viewModel.connectedSatellitesCount.intValue,
                 polygonVisible = viewModel.polygonVisibility,
-                areaKm2 = viewModel.calculateArea(viewModel.markers) ,
+                areaKm2 = viewModel.calculateArea(viewModel.markers),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // === NOWY PANEL Z DŁUGOŚCIĄ LINII ===
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        MaterialTheme.colorScheme.surfaceVariant,
+                        RoundedCornerShape(12.dp)
+                    )
+                    .padding(12.dp)
+            ) {
+                Text(
+                    text = "Length: %.2f m".format(viewModel.currentLineLength),
+                    fontSize = 18.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -54,16 +81,21 @@ fun LinePanel(viewModel: MainViewModel, onAddPoint:()-> Unit, onLongClick:()-> U
                     .fillMaxWidth()
                     .fillMaxHeight()
                     .padding(4.dp)
-                    .clickable {
-                    }
                     .combinedClickable(
-                        onClick={onAddPoint()},
-                        onLongClick = {onLongClick}
+                        onClick = { onAddPoint() },
+                        onLongClick = { onLongClick() }
                     )
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)),
+                    .background(
+                        MaterialTheme.colorScheme.primary,
+                        RoundedCornerShape(12.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = stringResource(id = R.string.AddP), fontSize = 20.sp, color = MaterialTheme.colorScheme.onPrimary)
+                Text(
+                    text = stringResource(id = R.string.AddP),
+                    fontSize = 20.sp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
             }
         }
     }
