@@ -57,6 +57,7 @@ import com.pstryksoft.gpspointer035.map.MapWithFeatures
 import com.pstryksoft.gpspointer035.panels.LinePanel
 import com.pstryksoft.gpspointer035.panels.MapMode
 import com.pstryksoft.gpspointer035.panels.PointPanel
+import com.pstryksoft.gpspointer035.panels.PolarPanel
 import com.pstryksoft.gpspointer035.panels.PolygonPanel
 
 
@@ -352,7 +353,7 @@ fun MapControlsPanel(
             }
 
             MapMode.POLAR -> {
-
+                PolarPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick})
             }
         }
 

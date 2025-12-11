@@ -95,6 +95,12 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     var currentArea by mutableDoubleStateOf(0.0)
     var currentPerimeter by mutableDoubleStateOf(0.0)
 
+    var angleDegrees by mutableDoubleStateOf(0.0)
+    var distanceMeters by mutableDoubleStateOf(0.0)
+    var altitudeMeters by mutableDoubleStateOf(0.0)
+    var basePoint by mutableStateOf<LatLng>(LatLng(0.toDouble(), 0.toDouble()))
+    var targetPoint by mutableStateOf<LatLng>(LatLng(0.toDouble(), 0.toDouble()))
+
 
 
     //migracja na GeoFeatures

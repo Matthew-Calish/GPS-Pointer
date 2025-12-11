@@ -73,6 +73,7 @@ import com.google.maps.android.compose.rememberCameraPositionState
 
 import com.pstryksoft.gpspointer035.database.GeoFeature
 import com.pstryksoft.gpspointer035.database.Geometry
+import com.pstryksoft.gpspointer035.database.Geometry.*
 import com.pstryksoft.gpspointer035.database.funs.loadFeaturesGeoJson
 import com.pstryksoft.gpspointer035.database.funs.loadProjectIds
 import com.pstryksoft.gpspointer035.database.funs.loadProjectMeta
@@ -97,6 +98,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import java.util.UUID
+import kotlin.math.*
 import kotlin.math.asin
 import kotlin.math.atan2
 
@@ -667,12 +670,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                             //appendTextFileInDocuments(this@MainActivity, mainVM.fileName, mainVM.fileContent)
                             when(mainVM.currentMode){
                                 MapMode.POINT -> {
-                                    val point = Geometry.Point(mainVM.currentLocation)
+                                    val point = Point(mainVM.currentLocation)
                                     mainVM.addFeature(GeoFeature(mainVM.projectFeaturesMaxId.toString(), point))
                                     mainVM.projectFeaturesMaxId += 1
                                     lifecycleScope.launch {
                                         saveFeaturesGeoJson(context,
-                                            mainVM.currentProjectMeta.value?.id ?: java.util.UUID.randomUUID().toString(), mainVM.currentFeatures)
+                                            mainVM.currentProjectMeta.value?.id ?: UUID.randomUUID().toString(), mainVM.currentFeatures)
                                     }
                                 }
                                 MapMode.POLYGON -> {
@@ -713,7 +716,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                                             val (x2, y2) = pts[(i + 1) % pts.size]
                                             sum += x1 * y2 - x2 * y1
                                         }
-                                        return kotlin.math.abs(sum) * 0.5
+                                        return abs(sum) * 0.5
                                     }
 
                                     fun polygonPerimeterMeters(ring: List<LatLng>): Double {
@@ -733,7 +736,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                                         val outer = if (oldRings.isNotEmpty()) oldRings[0] else emptyList()
                                         val newOuter = outer.toMutableList().apply { add(loc) }
                                         val newRings = listOf(newOuter) + oldRings.drop(1) // zachowaj inne pierścienie jeśli są
-                                        val newFeature = lastFeature.copy(geometry = Geometry.Polygon(newRings))
+                                        val newFeature = lastFeature.copy(geometry = Polygon(newRings))
 
                                         // oblicz pole i obwód na podstawie outer ring (jeśli ≥3 wierzchołków)
                                         val area = polygonAreaMeters2(newOuter)
@@ -746,7 +749,8 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                                     } else {
                                         // utwórz nowy Polygon z jednym punktem (kolejne kliknięcia będą dopisywać wierzchołki)
                                         val newId = mainVM.projectFeaturesMaxId.toString()
-                                        val polygon = Geometry.Polygon(listOf(listOf(loc))) // rings: pierwszy (outer) ring z pojedynczym punktem
+                                        val polygon =
+                                            Polygon(listOf(listOf(loc))) // rings: pierwszy (outer) ring z pojedynczym punktem
                                         features.add(GeoFeature(id = newId, geometry = polygon))
                                         mainVM.projectFeaturesMaxId += 1
 
@@ -758,7 +762,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                                     lifecycleScope.launch {
                                         saveFeaturesGeoJson(
                                             context,
-                                            mainVM.currentProjectMeta.value?.id ?: java.util.UUID.randomUUID().toString(),
+                                            mainVM.currentProjectMeta.value?.id ?: UUID.randomUUID().toString(),
                                             mainVM.currentFeatures
                                         )
                                     }
@@ -775,14 +779,14 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                                         val lastFeature = features[lastIndex]
                                         val oldCoords = (lastFeature.geometry as Geometry.LineString).coords
                                         val newCoords = oldCoords.toMutableList().apply { add(loc) }
-                                        val newFeature = lastFeature.copy(geometry = Geometry.LineString(newCoords))
+                                        val newFeature = lastFeature.copy(geometry = LineString(newCoords))
                                         mainVM.currentLineLength = (features[lastIndex].geometry as Geometry.LineString).lengthMeters()
 
                                         features[lastIndex] = newFeature
                                     } else {
                                         // utwórz nowy LineString z jednym punktem (kolejne kliknięcia będą dopisywać)
                                         val newId = mainVM.projectFeaturesMaxId.toString()
-                                        val line = Geometry.LineString(listOf(loc))
+                                        val line = LineString(listOf(loc))
                                         features.add(GeoFeature(id = newId, geometry = line))
                                         mainVM.projectFeaturesMaxId += 1
                                     }
@@ -790,11 +794,13 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                                     lifecycleScope.launch {
                                         saveFeaturesGeoJson(
                                             context,
-                                            mainVM.currentProjectMeta.value?.id ?: java.util.UUID.randomUUID().toString(),
+                                            mainVM.currentProjectMeta.value?.id ?: UUID.randomUUID().toString(),
                                             mainVM.currentFeatures
                                         )
                                     }
                                 }
+
+                                MapMode.POLAR -> TODO()
                             }
 
 
