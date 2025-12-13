@@ -42,34 +42,48 @@ fun PolarPanel(
                     .weight(0.45f)
                     .padding(4.dp)
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Column {
-                            val basePoint: LatLng = viewModel.basePoint
 
-                            Text(text = "Base point", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(text = "Lat: %.6f".format(basePoint.latitude), fontSize = 12.sp)
-                            Text(text = "Lng: %.6f".format(basePoint.longitude), fontSize = 12.sp)
+                Card(
+                    modifier = Modifier
+                        .padding(8.dp)
+                        .wrapContentWidth()
+                        .shadow(4.dp, RoundedCornerShape(12.dp)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
 
-                            Spacer(modifier = Modifier.height(6.dp))
+                    val basePoint: LatLng = viewModel.basePoint
 
-                            val angle = viewModel.angleDegrees
-                            val distance = viewModel.distanceMeters
+                    Text(
+                        text = "Base point",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(text = "Lat: %.6f".format(basePoint.latitude), fontSize = 12.sp)
+                    Text(text = "Lng: %.6f".format(basePoint.longitude), fontSize = 12.sp)
 
-                            Text(text = "Angle: %.2f°".format(angle), fontSize = 12.sp)
-                            Text(text = "Distance: %.2f m".format(distance), fontSize = 12.sp)
+                    Spacer(modifier = Modifier.height(6.dp))
 
-                            Spacer(modifier = Modifier.height(6.dp))
+                    val angle = viewModel.angleDegrees
+                    val distance = viewModel.distanceMeters
 
-                            val targetPoint: LatLng = viewModel.targetPoint
-                            Text(text = "Target", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(text = "Lat: %.6f".format(targetPoint.latitude), fontSize = 12.sp)
-                            Text(text = "Lng: %.6f".format(targetPoint.longitude), fontSize = 12.sp)
-                        }
+                    Text(text = "Angle: %.2f°".format(angle), fontSize = 12.sp)
+                    Text(text = "Distance: %.2f m".format(distance), fontSize = 12.sp)
 
-                        Button(onClick = { isPanelExpanded = true }) {
-                            Text(text = "Edit")
-                        }
+                    Spacer(modifier = Modifier.height(6.dp))
+
+//                        val targetPoint: LatLng = viewModel.targetPoint
+//                        Text(text = "Target", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+//                        Text(text = "Lat: %.6f".format(targetPoint.latitude), fontSize = 12.sp)
+//                        Text(text = "Lng: %.6f".format(targetPoint.longitude), fontSize = 12.sp)
+                    Button(
+                        onClick = { isPanelExpanded = true },
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Text(text = "Edit")
+                    }
+
+
                     }
                 }
             }
@@ -89,21 +103,21 @@ fun PolarPanel(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            MaterialTheme.colorScheme.surfaceVariant,
-                            RoundedCornerShape(12.dp)
-                        )
-                        .padding(12.dp)
-                ) {
-                    Text(
-                        text = "Length: %.2f m".format(viewModel.currentLineLength),
-                        fontSize = 18.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+//                Box(
+//                    modifier = Modifier
+//                        .fillMaxWidth()
+//                        .background(
+//                            MaterialTheme.colorScheme.surfaceVariant,
+//                            RoundedCornerShape(12.dp)
+//                        )
+//                        .padding(12.dp)
+//                ) {
+//                    Text(
+//                        text = "Length: %.2f m".format(viewModel.currentLineLength),
+//                        fontSize = 18.sp,
+//                        color = MaterialTheme.colorScheme.onSurfaceVariant
+//                    )
+//                }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -229,21 +243,28 @@ fun PolarPanel(
                             val dist = distanceText.toDoubleOrNull()
                             val alt = altitudeText.toDoubleOrNull()
 
-                            if (az != null && dist != null) {
-                                val dest = calculatePolarDestination(basePoint.latitude, basePoint.longitude, az, dist)
+                            viewModel.angleDegrees = angleText.toDoubleOrNull()!!
+                            viewModel.distanceMeters = distanceText.toDoubleOrNull()!!
+                            //viewModel.altitudeMeters = altitudeText.toDoubleOrNull()!!
+                            viewModel.basePoint = viewModel.currentLocation
 
-                                try {
-                                    viewModel.angleDegrees = az
-                                    viewModel.distanceMeters = dist
-                                    if (alt != null) {
-                                        viewModel.altitudeMeters = alt
-                                    }
-                                    viewModel.targetPoint = LatLng(dest.first, dest.second)
-                                } catch (e: Exception) {
-                                }
 
-                                isPanelExpanded = false
-                            }
+
+//                            if (az != null && dist != null) {
+//                                val dest = calculatePolarDestination(basePoint.latitude, basePoint.longitude, az, dist)
+//
+//                                try {
+//                                    viewModel.angleDegrees = az
+//                                    viewModel.distanceMeters = dist
+//                                    if (alt != null) {
+//                                        viewModel.altitudeMeters = alt
+//                                    }
+//                                    viewModel.targetPoint = LatLng(dest.first, dest.second)
+//                                } catch (e: Exception) {
+//                                }
+//
+//                                isPanelExpanded = false
+//                            }
                         }) {
                             Text(text = "Confirm")
                         }

@@ -2,14 +2,12 @@ package com.pstryksoft.gpspointer035.screens
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,31 +22,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.maps.android.compose.CameraPositionState
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
-import com.google.maps.android.compose.MapProperties
-import com.google.maps.android.compose.MapType
-import com.google.maps.android.compose.Polygon
 import com.pstryksoft.gpspointer035.LongMesDialog
 import com.pstryksoft.gpspointer035.MainViewModel
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.shadow
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.android.gms.maps.CameraUpdateFactory
 import java.util.Locale
 
@@ -83,69 +71,13 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
                     modifier = Modifier
                         .fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Bottom
+                    verticalArrangement = Arrangement.Top
                 ) {
                     MapWithFeatures(
                         cameraPositionState = cameraPositionState,
                         features = viewModel.currentFeatures,
                         currentLocation = viewModel.currentLocation
                     )
-
-//                    GoogleMap(
-//                        modifier = Modifier
-//                            .height(350.dp)
-//                            .fillMaxWidth()
-//                            .background(Color.LightGray),
-//                        cameraPositionState = cameraPositionState,
-//                        properties = MapProperties(mapType = MapType.SATELLITE)
-//                    ) {
-//                        Marker(
-//                            state = markerState,
-//                            title = "CurrentLocation",
-//                            snippet = "Your Current location",
-//                            icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_BLUE)
-//                        )
-//
-//                        viewModel.markers.forEach { location ->
-//                            Marker(
-//                                state = MarkerState(position = location),
-//                                title = "New Marker",
-//                                snippet = "Added marker",
-//                                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
-//                            )
-//                        }
-//                        if (viewModel.polygonVisibility) {
-//
-//                            Polygon(
-//                                points = viewModel.markers,
-//                                fillColor = Color(0x3300FF00),
-//                                strokeColor = Color(0xFF00FF00),
-//                                strokeWidth = 5f
-//                            )
-//
-//                        }
-//
-//                    }
-
-
-                    val context = LocalContext.current
-
-                    //                        Button(onClick = {
-//                            if(viewModel.markers.size>=3){
-//                                viewModel.polygonVisibility = !viewModel.polygonVisibility
-//                            }
-//                            else{
-//                                Toast.makeText(context, R.string.smallPrErr, Toast.LENGTH_SHORT).show()
-//                            }},modifier = Modifier.padding(2.dp, 0.dp)
-//                            ) {
-//                            if (viewModel.polygonVisibility){
-//                                Icon(imageVector = Icons.Filled.CheckBox, contentDescription = "")
-//                            }
-//                            else{
-//                                Icon(imageVector = Icons.Filled.CheckBoxOutlineBlank, contentDescription = "")
-//                            }
-//
-//                        }
                     MapControlsPanel(
                         viewModel,
                         viewModel.currentProjectMeta.value?.name ?: "No selected",
@@ -234,14 +166,26 @@ fun ModeSelector(
             .shadow(4.dp, RoundedCornerShape(12.dp)),
         shape = RoundedCornerShape(12.dp)
     ) {
-        Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            modifier = Modifier.padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             MapMode.entries.forEach { mode ->
                 FilterChip(
                     selected = mode == currentMode,
                     onClick = { onModeChange(mode) },
-                    label = { Text(text = mode.name.lowercase().replaceFirstChar { it.uppercaseChar() }) },
-                    leadingIcon = { Icon(mode.icon, contentDescription = null) },
-                    modifier = Modifier.padding(end = 6.dp)
+                    label = {
+                        Text(
+                            text = mode.name
+                                .lowercase()
+                                .replaceFirstChar { it.uppercaseChar() }
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(mode.icon, contentDescription = null)
+                    }
                 )
             }
         }

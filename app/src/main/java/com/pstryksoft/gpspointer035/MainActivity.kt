@@ -621,7 +621,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                         selectedTabIndex = selectedTab,
                         modifier = Modifier
                             .background(MaterialTheme.colorScheme.background)
-                            .padding(top = (screenHeight * 0.05).dp)
                     ) {
                         tabItems.forEachIndexed { index, tabItem ->
                             Tab(
@@ -800,7 +799,100 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                                     }
                                 }
 
-                                MapMode.POLAR -> TODO()
+                                MapMode.POLAR -> {
+                                    Log.d("Mode", "Polar Mode")
+
+                                    val currentLocation = mainVM.currentLocation
+                                    val features = mainVM.currentFeatures
+                                    val earthRadiusMeters = 6_371_000.0
+
+                                    fun calculateTargetPoint(
+                                        startPoint: LatLng,
+                                        distanceMeters: Double,
+                                        bearingDegrees: Double
+                                    ): LatLng {
+                                        val startLatitudeRad = Math.toRadians(startPoint.latitude)
+                                        val startLongitudeRad = Math.toRadians(startPoint.longitude)
+                                        val bearingRad = Math.toRadians(bearingDegrees)
+                                        val angularDistance = distanceMeters / earthRadiusMeters
+
+                                        val targetLatitudeRad = asin(
+                                            sin(startLatitudeRad) * cos(angularDistance) +
+                                                    cos(startLatitudeRad) * sin(angularDistance) * cos(bearingRad)
+                                        )
+
+                                        val longitudeDelta = atan2(
+                                            sin(bearingRad) * sin(angularDistance) * cos(startLatitudeRad),
+                                            cos(angularDistance) -
+                                                    sin(startLatitudeRad) * sin(targetLatitudeRad)
+                                        )
+
+                                        val targetLongitudeRad = startLongitudeRad + longitudeDelta
+
+                                        return LatLng(
+                                            Math.toDegrees(targetLatitudeRad),
+                                            Math.toDegrees(targetLongitudeRad)
+                                        )
+                                    }
+
+
+
+
+
+                                        val bearingDegrees = mainVM.angleDegrees
+                                        val distanceMeters = mainVM.distanceMeters
+
+                                        val calculatedTargetPoint = calculateTargetPoint(
+                                            startPoint = mainVM.basePoint,
+                                            distanceMeters = distanceMeters,
+                                            bearingDegrees = bearingDegrees
+                                        )
+
+                                        mainVM.targetPoint = calculatedTargetPoint
+
+                                        // dodaj linię base -> target
+                                        val newFeatureId = mainVM.projectFeaturesMaxId.toString()
+                                        val polarLine = LineString(
+                                            listOf(mainVM.basePoint, calculatedTargetPoint)
+                                        )
+                                        val point1 = Point(mainVM.basePoint)
+                                        val point2 = Point(calculatedTargetPoint)
+
+                                        features.add(
+                                            GeoFeature(
+                                                id = newFeatureId,
+                                                geometry = polarLine
+                                            )
+                                        )
+                                        mainVM.projectFeaturesMaxId += 1
+                                        features.add(
+                                            GeoFeature(
+                                                id = mainVM.projectFeaturesMaxId.toString(),
+                                                point1
+                                            )
+                                        )
+                                    mainVM.projectFeaturesMaxId += 1
+                                    features.add(
+                                        GeoFeature(
+                                            id = mainVM.projectFeaturesMaxId.toString(),
+                                            point2
+                                        )
+                                    )
+
+                                        mainVM.projectFeaturesMaxId += 1
+                                        mainVM.currentLineLength = distanceMeters
+
+
+                                    lifecycleScope.launch {
+                                        saveFeaturesGeoJson(
+                                            context = context,
+                                            projectId = mainVM.currentProjectMeta.value?.id
+                                                ?: UUID.randomUUID().toString(),
+                                            features = mainVM.currentFeatures
+                                        )
+                                    }
+                                }
+
                             }
 
 
