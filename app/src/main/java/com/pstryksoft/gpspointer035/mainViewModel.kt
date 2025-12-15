@@ -37,6 +37,7 @@ import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.maps.model.LatLng
+import com.google.ar.core.Pose
 import com.google.maps.android.SphericalUtil
 import com.pstryksoft.gpspointer035.database.GeoFeature
 import com.pstryksoft.gpspointer035.database.ProjectMeta
@@ -147,10 +148,13 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
 
 
     var defaultModel by mutableStateOf("models/ball.glb")
+    var cylinderModel by mutableStateOf("models/Cylinder.glb")
 
     var arSessionIsTracking by mutableStateOf(false)
     var isAzimuthReady by mutableStateOf(false)
     var isWorldNodeOriented by mutableStateOf(false)
+
+    val measurementPoints = mutableListOf<Pose>()
 
     var rotationCorrectionAngle by mutableStateOf<Float?>(null)
 //    var rotationQuaternion by mutableStateOf<Quaternion?>(null)
