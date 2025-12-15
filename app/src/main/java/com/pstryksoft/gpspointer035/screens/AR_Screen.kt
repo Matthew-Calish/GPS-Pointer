@@ -1,33 +1,28 @@
 package com.pstryksoft.gpspointer035.screens
 
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorManager
-import android.net.Uri
-import android.os.Build
 import android.util.Log
 import android.view.MotionEvent
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -39,19 +34,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import com.google.ar.sceneform.rendering.ModelRenderable
+import androidx.compose.ui.unit.sp
 
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
 import io.github.sceneview.ar.ARScene
-import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 
-import androidx.core.net.toUri
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.android.filament.Engine
 import com.google.android.gms.maps.model.LatLng
 import com.google.ar.core.Anchor
@@ -63,21 +54,20 @@ import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import com.pstryksoft.gpspointer035.MainViewModel
 import com.pstryksoft.gpspointer035.R
+import com.pstryksoft.gpspointer035.database.Geometry
 import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.arcore.isValid
 import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.ar.rememberARCameraNode
-import io.github.sceneview.collision.Quaternion
-import io.github.sceneview.collision.Vector3
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.node.CubeNode
-import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberCollisionSystem
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberNode
 import io.github.sceneview.rememberNodes
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberScene
@@ -123,41 +113,46 @@ fun AR_Screen(viewModel: MainViewModel){
                 mutableStateOf<Frame?>(null)
             }
 
-            val worldNode = Node(engine)
+            val worldNode = rememberNode(engine)
+
             worldNode.position = Float3(0f, 0f, 0f)
 
             worldNode.isPositionEditable = true
             worldNode.isRotationEditable = true
             worldNode.isScaleEditable = true
 
-            val helpCube = CubeNode(
-                engine = engine,
-                size = Float3(0.2f,0.2f,0.2f),
-                materialInstance = materialLoader.createColorInstance(Color.Yellow)
-
-            ).apply {
+//            val helpCube = CubeNode(
+//                engine = engine,
+//                size = Float3(0.2f,0.2f,0.2f),
+//                materialInstance = materialLoader.createColorInstance(Color.Yellow)
+//
+//            ).apply {
 //                parent = worldNode
-                position = Float3(0f, 0f, -1f)
-
-            }
+//                position = Float3(0f, 0f, -1f)
+//
+//            }
 
 //            worldNode.addChildNode(helpCube)
 //            childNodes += helpCube
 
-            LaunchedEffect(viewModel.isWorldNodeOriented) {
+            LaunchedEffect(viewModel.isAzimuthReady) {
 
-                if(viewModel.isWorldNodeOriented){
+                childNodes += worldNode
+
+                if(viewModel.isAzimuthReady){
 
                     Log.d("LatLngDebug", "WorldNode oriented")
-                    delay(7000)
-                    Log.d("LatLngDebug", "Correction: ${viewModel.rotationQuaternion!!}")
+//                    Log.d("LatLngDebug", "Correction: ${viewModel.rotationQuaternion!!}")
+                    Log.d("LatLngDebug", "Correction: ${viewModel.rotation!!}")
                     Log.d("LatLngDebug", "Rotation before correction "+worldNode.worldRotation.toString())
-//                    worldNode.rotation = viewModel.rotation!!
-//                    worldNode.rotation = Float3(0f, -180f, 0f)
-                    worldNode.quaternion = viewModel.rotationQuaternion!!
+
+//                    worldNode.quaternion = viewModel.rotationQuaternion!!
+                    worldNode.rotation = viewModel.rotation!!
 
                     Log.d("LatLngDebug", "Rotation after correction "+worldNode.worldRotation.toString())
-                    childNodes += worldNode
+                    viewModel.isWorldNodeOriented = true
+
+//                    childNodes += worldNode
                 }
             }
 
@@ -336,35 +331,37 @@ fun AR_Screen(viewModel: MainViewModel){
                                     Position(-offset, 0f, 0f)
                                 )
 
-//                                directions.forEachIndexed { index, pose ->
-//
-//                                    val cube = CubeNode(
-//                                        engine = engine,
-//                                        size = Float3(0.5f,0.5f,0.5f),
-//                                        materialInstance =
-//                                            when(index){
-//                                                0 -> {
-//                                                    materialLoader.createColorInstance(Color.Red)
-//                                                }
-//                                                else -> {
-//                                                    materialLoader.createColorInstance(Color.Green)
-//                                                }
-//                                            }
-//
-//                                    ).apply {
-//                                        parent = worldNode
-//                                        position = pose
-//
-//                                    }
-//
-////                                    worldNode.addChildNode(cube)
-//                                }
+                                directions.forEachIndexed { index, pose ->
 
+                                    val cube = CubeNode(
+                                        engine = engine,
+                                        size = Float3(0.5f,0.5f,0.5f),
+                                        materialInstance =
+                                            when(index){
+                                                0 -> {
+                                                    materialLoader.createColorInstance(Color.Red)
+                                                }
+                                                else -> {
+                                                    materialLoader.createColorInstance(Color.Green)
+                                                }
+                                            }
 
-                                viewModel.markers.forEachIndexed { index, pointLatLng ->
+                                    ).apply {
+                                        parent = worldNode
+                                        position = pose
 
+                                    }
 
-                                    val pose = latLngToPose(origin.value, pointLatLng)
+                                    worldNode.addChildNode(cube)
+                                }
+
+                                Log.d("LatLngDebug", "Features: ${viewModel.currentFeatures}")
+                                viewModel.currentFeatures.forEachIndexed { index, feature ->
+
+                                    val geometry = feature.geometry as Geometry.Point
+                                    Log.d("LatLngDebug", "Point: ${geometry.coord}")
+
+                                    val pose = latLngToPose(origin.value, geometry.coord)
 
                                     val anchor = sessionState.value?.createAnchor(pose)
 
@@ -394,6 +391,65 @@ fun AR_Screen(viewModel: MainViewModel){
 
 
                 }
+
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Top,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .padding(top = 20.dp)
+                            .width(160.dp)
+                            .background(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.background),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ){
+                        Text(
+                            modifier = Modifier
+                                .padding(10.dp),
+                            text = "Azimuth: " + String.format("%.2f", viewModel.azimuth),
+                            fontSize = 17.sp,
+                            color = Color.LightGray)
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Bottom,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .padding(bottom = 110.dp)
+                            .width(120.dp)
+                            .background(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.background)
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable {
+
+//                                viewModel.rotationQuaternion = dev.romainguy.kotlin.math.Quaternion.fromAxisAngle(Float3(0f, 1f, 0f), -viewModel.azimuth)
+                                viewModel.rotation = Float3(0f, viewModel.meanAzimuth, 0f)
+                                viewModel.isAzimuthReady = true
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ){
+                        Text(
+                            modifier = Modifier
+                                .padding(10.dp),
+                            text = when(viewModel.isWorldNodeOriented){
+                                true -> {
+                                    "Zorientowano"
+                                }
+                                false -> {
+                                    "Zorientuj scenę"
+                                }
+                            },
+                            fontSize = 12.sp,
+                            color = colorResource(R.color.teal_200))
+                    }
+                }
+
             }
         }
     }

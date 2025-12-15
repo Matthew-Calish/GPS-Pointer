@@ -1,7 +1,6 @@
 package com.pstryksoft.gpspointer035
 
 import android.annotation.SuppressLint
-import android.app.LocaleConfig
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -60,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.observe
 import dev.romainguy.kotlin.math.Float3
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
@@ -83,7 +81,6 @@ import com.pstryksoft.gpspointer035.screens.DataScreen
 import com.pstryksoft.gpspointer035.screens.HomeScreen
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
 import io.github.sceneview.collision.Quaternion
-import io.github.sceneview.collision.Vector3
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -466,7 +463,7 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
 //        mainVM.rotation = rotationQuaternion.toEulerAngles()
 
-        mainVM.isWorldNodeOriented = true
+        mainVM.isAzimuthReady = true
     }
 
     fun Quaternion.toEulerAngles(): Float3 {
@@ -528,16 +525,41 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
         setContent {
 
+            var azimuthCounter = 0
+
             mainVM.orientationAngles.observe(this) { angles ->
 
                 val azimuth = angles[0] // Azymut w stopniach
-                Log.d("LatLngDebug", "Azimuth: $azimuth")
 
-                if (!mainVM.isWorldNodeOriented && mainVM.arSessionIsTracking) {
+                azimuthCounter += 1
 
-                    orientWorldNode(azimuth)
+                if(azimuthCounter == 70){
 
+                    mainVM.azimuth = azimuth
+
+                    if(mainVM.lastAzimuths.size < 5){
+                        mainVM.lastAzimuths.add(azimuth)
+                    }else{
+                        mainVM.lastAzimuths.removeAt(0)
+                        mainVM.lastAzimuths.add(azimuth)
+                    }
+
+                    var sum = 0f
+                    for(a in mainVM.lastAzimuths){
+                        sum += a
+                    }
+                    mainVM.meanAzimuth = sum/mainVM.lastAzimuths.size
+
+                    azimuthCounter = 0
+
+                    //trzeba dodac mechanizm sprawdzajacy czy azymut jest stabilny
+//                    if (!mainVM.isWorldNodeOriented && mainVM.arSessionIsTracking) {
+//
+//                        orientWorldNode(azimuth)
+//
+//                    }
                 }
+
             }
 
             val configuration = LocalConfiguration.current
