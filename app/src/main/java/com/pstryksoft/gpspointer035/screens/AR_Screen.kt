@@ -135,24 +135,21 @@ fun AR_Screen(viewModel: MainViewModel){
 //            worldNode.addChildNode(helpCube)
 //            childNodes += helpCube
 
-            LaunchedEffect(viewModel.isAzimuthReady) {
+            LaunchedEffect(viewModel.arSessionIsTracking) {
 
-                childNodes += worldNode
+                if(viewModel.arSessionIsTracking){
 
-                if(viewModel.isAzimuthReady){
+                    childNodes += worldNode
+                    viewModel.rotation = Float3(0f, viewModel.meanAzimuth, 0f)
 
                     Log.d("LatLngDebug", "WorldNode oriented")
-//                    Log.d("LatLngDebug", "Correction: ${viewModel.rotationQuaternion!!}")
                     Log.d("LatLngDebug", "Correction: ${viewModel.rotation!!}")
                     Log.d("LatLngDebug", "Rotation before correction "+worldNode.worldRotation.toString())
 
-//                    worldNode.quaternion = viewModel.rotationQuaternion!!
                     worldNode.rotation = viewModel.rotation!!
 
                     Log.d("LatLngDebug", "Rotation after correction "+worldNode.worldRotation.toString())
-                    viewModel.isWorldNodeOriented = true
 
-//                    childNodes += worldNode
                 }
             }
 
@@ -225,6 +222,7 @@ fun AR_Screen(viewModel: MainViewModel){
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ){
+
                     //LOCATION
 
                     Box(
@@ -414,41 +412,41 @@ fun AR_Screen(viewModel: MainViewModel){
                     }
                 }
 
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Bottom,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .padding(bottom = 110.dp)
-                            .width(120.dp)
-                            .background(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.background)
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable {
-
-//                                viewModel.rotationQuaternion = dev.romainguy.kotlin.math.Quaternion.fromAxisAngle(Float3(0f, 1f, 0f), -viewModel.azimuth)
-                                viewModel.rotation = Float3(0f, viewModel.meanAzimuth, 0f)
-                                viewModel.isAzimuthReady = true
-                            },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ){
-                        Text(
-                            modifier = Modifier
-                                .padding(10.dp),
-                            text = when(viewModel.isWorldNodeOriented){
-                                true -> {
-                                    "Zorientowano"
-                                }
-                                false -> {
-                                    "Zorientuj scenę"
-                                }
-                            },
-                            fontSize = 12.sp,
-                            color = colorResource(R.color.teal_200))
-                    }
-                }
+//                Column(
+//                    modifier = Modifier.fillMaxSize(),
+//                    verticalArrangement = Arrangement.Bottom,
+//                    horizontalAlignment = Alignment.CenterHorizontally
+//                ) {
+//                    Row(
+//                        modifier = Modifier
+//                            .padding(bottom = 110.dp)
+//                            .width(120.dp)
+//                            .background(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.background)
+//                            .clip(RoundedCornerShape(20.dp))
+//                            .clickable {
+//
+////                                viewModel.rotationQuaternion = dev.romainguy.kotlin.math.Quaternion.fromAxisAngle(Float3(0f, 1f, 0f), -viewModel.azimuth)
+//                                viewModel.rotation = Float3(0f, viewModel.meanAzimuth, 0f)
+//                                viewModel.isAzimuthReady = true
+//                            },
+//                        verticalAlignment = Alignment.CenterVertically,
+//                        horizontalArrangement = Arrangement.Center
+//                    ){
+//                        Text(
+//                            modifier = Modifier
+//                                .padding(10.dp),
+//                            text = when(viewModel.isWorldNodeOriented){
+//                                true -> {
+//                                    "Zorientowano"
+//                                }
+//                                false -> {
+//                                    "Zorientuj scenę"
+//                                }
+//                            },
+//                            fontSize = 12.sp,
+//                            color = colorResource(R.color.teal_200))
+//                    }
+//                }
 
             }
         }
