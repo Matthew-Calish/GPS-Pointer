@@ -79,6 +79,11 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     var altitude by mutableDoubleStateOf((0.toDouble()))
     var accuracy by mutableDoubleStateOf(0.0)
     var longMesAccuracy by mutableFloatStateOf(0f)
+    var longMeasurementsCount by mutableIntStateOf(0)
+
+    var longMeasuredLocation by mutableStateOf(LatLng(0.toDouble(), 0.toDouble()))
+
+
     var geoidHeight by mutableFloatStateOf(0f)
     var pointCounter: Int = 0
     var fileName by mutableStateOf("measurement")
@@ -339,15 +344,16 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
             for (location in locationResult.locations) {
                 if(isLongMesOn){
                     locationList.add(location)
+                    longMeasurementsCount+=1
 
-                    if (locationList.size> 50){
-                        val avgLat = locationList.map { it.latitude }.average()
-                        val avgLon = locationList.map { it.longitude }.average()
+                    val avgLat = locationList.map { it.latitude }.average()
+                    val avgLon = locationList.map { it.longitude }.average()
 
-                        // 2. Oblicz średnią odległość wszystkich punktów od średniej pozycji
-                        val distances = locationList.map { haversineDistance(it.latitude, it.longitude, avgLat, avgLon) }
-                        longMesAccuracy = distances.average().toFloat()
-                    }
+                    // 2. Oblicz średnią odległość wszystkich punktów od średniej pozycji
+                    val distances = locationList.map { haversineDistance(it.latitude, it.longitude, avgLat, avgLon) }
+                    longMesAccuracy = distances.average().toFloat()
+
+
 
                     // 1. Oblicz średnią pozycję GPS
 

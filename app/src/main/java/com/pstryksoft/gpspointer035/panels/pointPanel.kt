@@ -1,6 +1,7 @@
 package com.pstryksoft.gpspointer035.panels
 
 import android.R.attr.onClick
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.currentCompositionLocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -59,7 +61,9 @@ fun PointPanel(viewModel: MainViewModel, onAddPoint: ()-> Unit, onLongClick: ()-
                     }
                     .combinedClickable(
                         onClick={onAddPoint()},
-                        onLongClick = {onLongClick}
+                        onLongClick = {
+
+                            onLongClick()}
                     )
                     .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center

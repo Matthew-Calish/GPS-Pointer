@@ -2,6 +2,7 @@ package com.pstryksoft.gpspointer035.screens
 
 import android.annotation.SuppressLint
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,7 +90,7 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
                         onLocateClick = {cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(viewModel.currentLocation, 18f))},
                         onAddPoint = {onClick("point")},
                         onHomeClick = {},
-                        onLongClick = {onLongClick})
+                        onLongClick = {onLongClick()})
 
 
 
@@ -242,25 +243,35 @@ fun SatelliteCard(
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
     ) {
-        Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.Start) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.SatelliteAlt, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                Text(text = connectedSatellitesCount.toString(), fontSize = 18.sp)
+
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(8.dp)) {
+            Icon(Icons.Filled.SatelliteAlt, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+            Text(text = connectedSatellitesCount.toString(), fontSize = 18.sp)
+            Box(
+                modifier = Modifier
+                    .padding(20.dp, 5.dp, 20.dp, 5.dp)
+                    .width(2.dp)
+                    .height(50.dp)
+                    .background(Color(0xFF919191),
+                            RoundedCornerShape(1.dp)
+                        ))
+            Column {
+                Text(text = stringResource(id = R.string.Gnss), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+
+                val fix = connectedSatellitesCount >= 6
+                Text(
+                    text = if (fix) stringResource(id = R.string.Fix) else stringResource(id = R.string.NFix),
+                    fontSize = 18.sp,
+                    color = if (fix) Color(0xFF3dad39) else Color(0xFFFA0000),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
 
-            Text(text = stringResource(id = R.string.Gnss), fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
-
-            val fix = connectedSatellitesCount >= 6
-            Text(
-                text = if (fix) stringResource(id = R.string.Fix) else stringResource(id = R.string.NFix),
-                fontSize = 18.sp,
-                color = if (fix) Color(0xFF3dad39) else Color(0xFFFA0000),
-                modifier = Modifier.padding(top = 4.dp)
-            )
-
-//            Text(text = stringResource(id = R.string.area), fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
-//            Text(text = if (polygonVisible) areaKm2 else "0.0000 km²", fontSize = 18.sp)
         }
+
+
+
+
     }
 }
 
@@ -287,7 +298,7 @@ fun MapControlsPanel(
         }
         when(viewModel.currentMode){
             MapMode.POINT -> {
-                PointPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick})
+                PointPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick()})
             }
             MapMode.POLYGON -> {
                 PolygonPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick})

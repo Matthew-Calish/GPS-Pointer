@@ -65,11 +65,20 @@ fun PolygonPanel(
                     )
                     .padding(12.dp)
             ) {
-                Text(
-                    text = "Perimeter: %.2f m".format(viewModel.currentPerimeter),
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column {
+                    Text(
+                        text = "Perimeter: %.2f m".format(viewModel.currentPerimeter),
+                        fontSize = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Area: %.2f m".format(viewModel.currentArea),
+                        fontSize = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                }
+
             }
 
             Spacer(modifier = Modifier.height(8.dp))
