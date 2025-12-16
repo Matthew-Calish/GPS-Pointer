@@ -65,17 +65,17 @@ buildscript {
 
 dependencies {
 
-    // GeoTools – Shapefile
-    implementation("org.geotools:gt-shapefile:30.2")
-
-    // GeoTools – CRS / EPSG / referencje
-    implementation("org.geotools:gt-referencing:30.2")
-
-    // GeoTools – GeoJSON (opcjonalnie, ale przydatne)
-    implementation("org.geotools:gt-geojson:30.2")
-
-    // JTS – geometria
-    implementation("org.locationtech.jts:jts-core:1.19.0")
+//    // GeoTools – Shapefile
+//    implementation("org.geotools:gt-shapefile:30.2")
+//
+//    // GeoTools – CRS / EPSG / referencje
+//    implementation("org.geotools:gt-referencing:30.2")
+//
+//    // GeoTools – GeoJSON (opcjonalnie, ale przydatne)
+//    implementation("org.geotools:gt-geojson:30.2")
+//
+//    // JTS – geometria
+//    implementation("org.locationtech.jts:jts-core:1.19.0")
 
 
 

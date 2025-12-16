@@ -27,6 +27,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
@@ -587,7 +588,7 @@ class MainActivity : ComponentActivity() {
 
 
 
-                Column(modifier = Modifier.fillMaxSize()){
+                Column(modifier = Modifier.fillMaxSize().systemBarsPadding()){
 
                     TabRow(
                         selectedTabIndex = selectedTab,
