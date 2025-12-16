@@ -645,7 +645,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                     }
                     when (selectedTab){
                         0 -> {
-
                             when(mainVM.locationIsReadyAR){
                                 true -> {
 
@@ -655,7 +654,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
                                 }
                                 false -> {}
                             }
-
                         }
 
                         1 ->HomeScreen(onClick = {
