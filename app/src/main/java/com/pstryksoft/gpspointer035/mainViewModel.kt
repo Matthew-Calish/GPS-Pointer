@@ -27,12 +27,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.type
-import androidx.core.content.ContextCompat.getSystemService
-import androidx.core.graphics.values
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -40,35 +35,25 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.MutableLiveData
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
-import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
-import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.MarkerOptions
-import com.google.android.gms.maps.model.PolygonOptions
-import com.google.android.gms.maps.model.PolylineOptions
+import com.google.ar.core.Pose
 import com.google.maps.android.SphericalUtil
 import com.pstryksoft.gpspointer035.database.GeoFeature
 import com.pstryksoft.gpspointer035.database.ProjectMeta
-import com.pstryksoft.gpspointer035.database.funs.loadProjectIds
-import com.pstryksoft.gpspointer035.database.toGoogleMapsObject
 import com.pstryksoft.gpspointer035.panels.MapMode
-import io.github.sceneview.collision.Quaternion
 import io.github.sceneview.math.Rotation
-import io.github.sceneview.node.Node
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import java.io.BufferedReader
-import java.io.File
 import java.io.InputStreamReader
 import java.util.concurrent.Executors
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlin.toString
 
 
 class MainViewModel(application: Application): AndroidViewModel(application), SensorEventListener {
@@ -95,6 +80,9 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     var currentArea by mutableDoubleStateOf(0.0)
     var currentPerimeter by mutableDoubleStateOf(0.0)
 
+    var azimuth by mutableStateOf(0f)
+    var meanAzimuth by mutableStateOf(0f)
+    var lastAzimuths = mutableListOf<Float>()
 
 
     //migracja na GeoFeatures
@@ -164,12 +152,34 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
 
 
     var defaultModel by mutableStateOf("models/ball.glb")
+    var cylinderModel by mutableStateOf("models/Cylinder.glb")
+
+    val charWidths = mapOf(
+        '0' to 0.03f,
+        '1' to 0.03f,
+        '2' to 0.04f,
+        '3' to 0.04f,
+        '4' to 0.04f,
+        '5' to 0.04f,
+        '6' to 0.04f,
+        '7' to 0.04f,
+        '8' to 0.04f,
+        '9' to 0.04f,
+        '.' to 0.02f,
+        'm' to 0.03f,
+        ' ' to 0.01f
+    )
 
     var arSessionIsTracking by mutableStateOf(false)
+    var isAzimuthReady by mutableStateOf(false)
     var isWorldNodeOriented by mutableStateOf(false)
+
+    val measurementPoints = mutableListOf<Pose>()
+
     var rotationCorrectionAngle by mutableStateOf<Float?>(null)
 //    var rotationQuaternion by mutableStateOf<Quaternion?>(null)
     var rotation by mutableStateOf<Rotation?>(null)
+    var rotationQuaternion by mutableStateOf<dev.romainguy.kotlin.math.Quaternion?>(null)
 
     val sensorManager: SensorManager by lazy {
         application.getSystemService(SENSOR_SERVICE) as SensorManager

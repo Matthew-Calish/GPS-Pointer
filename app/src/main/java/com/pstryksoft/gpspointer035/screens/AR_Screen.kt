@@ -1,33 +1,29 @@
 package com.pstryksoft.gpspointer035.screens
 
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorManager
-import android.net.Uri
-import android.os.Build
+import android.content.Context
 import android.util.Log
 import android.view.MotionEvent
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -37,21 +33,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import com.google.ar.sceneform.rendering.ModelRenderable
+import androidx.compose.ui.unit.sp
 
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
 import io.github.sceneview.ar.ARScene
-import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.math.Position
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 
-import androidx.core.net.toUri
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.android.filament.Engine
 import com.google.android.gms.maps.model.LatLng
 import com.google.ar.core.Anchor
@@ -61,30 +52,34 @@ import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
+
+import com.google.ar.sceneform.rendering.ViewAttachmentManager
 import com.pstryksoft.gpspointer035.MainViewModel
-import com.pstryksoft.gpspointer035.R
+import com.pstryksoft.gpspointer035.database.Geometry
 import dev.romainguy.kotlin.math.Float3
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.arcore.isValid
 import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.ar.rememberARCameraNode
-import io.github.sceneview.collision.Quaternion
-import io.github.sceneview.collision.Vector3
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.node.CubeNode
-import io.github.sceneview.rememberCameraNode
+
 import io.github.sceneview.rememberCollisionSystem
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberNode
 import io.github.sceneview.rememberNodes
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
-import kotlinx.coroutines.delay
+
+import java.util.Locale
+import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.sin
+import kotlin.math.sqrt
 
 
 @Composable
@@ -92,28 +87,42 @@ fun AR_Screen(viewModel: MainViewModel){
 
     GPSpointer035Theme {
 
+        val ownerView = remember { mutableStateOf<android.view.View?>(null) }
+
+        val context = LocalContext.current
+
+
         Surface(
             modifier = Modifier,
             color = MaterialTheme.colorScheme.background
         ) {
-            val context = LocalContext.current
+
 
             val origin = remember { mutableStateOf(viewModel.currentLocation) }
 //            val origin = remember { mutableStateOf(LatLng(50.019795, 20.007814)) }
 
             val engine = rememberEngine()
             val scene = rememberScene(engine)
+
+            var sceneView: ARSceneView
+            // Zamiast ownerView: View
+            val viewAttachmentManager = remember { mutableStateOf<ViewAttachmentManager?>(null) }
+
+
             val modelLoader = rememberModelLoader(engine)
             val materialLoader = rememberMaterialLoader(engine)
+            val modelPools = remember {
+                mutableMapOf<String, MutableList<ModelInstance>>()
+            }
+
             val cameraNode = rememberARCameraNode(engine)
             val childNodes = rememberNodes()
+
             val view = rememberView(engine)
             val collisionSystem = rememberCollisionSystem(view)
+
             val sessionState = remember { mutableStateOf<Session?>(null) }
 
-            val modelInstance = remember {
-                mutableListOf<ModelInstance>()
-            }
 
             val trackingFailureReason = remember {
                 mutableStateOf<TrackingFailureReason?>(null)
@@ -123,23 +132,52 @@ fun AR_Screen(viewModel: MainViewModel){
                 mutableStateOf<Frame?>(null)
             }
 
-            val worldNode = Node(engine)
+            val worldNode = rememberNode(engine)
+
             worldNode.position = Float3(0f, 0f, 0f)
+
             worldNode.isPositionEditable = true
             worldNode.isRotationEditable = true
             worldNode.isScaleEditable = true
 
+//            LaunchedEffect(ownerView) {
+//                if(ownerView.value != null){
+//                    ViewNode2(
+//                        engine = engine,
+//                        windowManager = nodeManager,
+//                        materialLoader = materialLoader,
+//                        view = ownerView.value!!,
+//                    ).apply {
+//
+//                        worldPosition = Float3(0f,0.5f,0f)
+//                        parent = worldNode
+//                        this.Layout(
+//                            context = context
+//                        )
+//                        isVisible = true
+//
+//                    }
+//                }
+//            }
 
-            LaunchedEffect(viewModel.isWorldNodeOriented) {
 
-                if(viewModel.isWorldNodeOriented){
+
+
+            LaunchedEffect(viewModel.arSessionIsTracking) {
+
+                if(viewModel.arSessionIsTracking){
+
+                    childNodes += worldNode
+                    viewModel.rotation = Float3(0f, viewModel.meanAzimuth, 0f)
 
                     Log.d("LatLngDebug", "WorldNode oriented")
-                    delay(7000)
+                    Log.d("LatLngDebug", "Correction: ${viewModel.rotation!!}")
                     Log.d("LatLngDebug", "Rotation before correction "+worldNode.worldRotation.toString())
+
                     worldNode.rotation = viewModel.rotation!!
+
                     Log.d("LatLngDebug", "Rotation after correction "+worldNode.worldRotation.toString())
-                    childNodes += worldNode
+
                 }
             }
 
@@ -160,6 +198,13 @@ fun AR_Screen(viewModel: MainViewModel){
                     modelLoader = modelLoader,
                     collisionSystem = collisionSystem,
                     planeRenderer = false,
+                    onViewCreated = {
+                        sceneView = this
+                        ownerView.value = this.rootView
+
+                        viewAttachmentManager.value = ViewAttachmentManager(this.context, this)
+
+                    },
                     onTrackingFailureChanged = {
                         trackingFailureReason.value = it
                     },
@@ -179,6 +224,7 @@ fun AR_Screen(viewModel: MainViewModel){
                             false -> Config.DepthMode.DISABLED
 
                         }
+
                         config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
 
                     },
@@ -194,12 +240,12 @@ fun AR_Screen(viewModel: MainViewModel){
                                 )
                             }?.createAnchorOrNull()?.let{
                                 val model = createAnchorNode(
+                                    viewModel = viewModel,
                                     engine = engine,
                                     modelLoader = modelLoader,
-                                    modelInstance = modelInstance,
+                                    modelPools = modelPools,
                                     materialLoader = materialLoader,
-                                    anchor = it,
-                                    model = viewModel.defaultModel
+                                    anchor = it
                                 )
                                 childNodes += model
                             }
@@ -212,6 +258,7 @@ fun AR_Screen(viewModel: MainViewModel){
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ){
+
                     //LOCATION
 
                     Box(
@@ -233,16 +280,33 @@ fun AR_Screen(viewModel: MainViewModel){
 
                                     anchor?.let {
                                         val node = createAnchorNode(
+                                            viewModel = viewModel,
                                             engine = engine,
                                             modelLoader = modelLoader,
-                                            modelInstance = modelInstance,
+                                            modelPools = modelPools,
                                             materialLoader = materialLoader,
-                                            anchor = it,
-                                            model = viewModel.defaultModel
+                                            anchor = it
                                         )
                                         childNodes += node
                                     }
                                 }
+
+                                viewModel.measurementPoints.add(poseLocation!!)
+
+                                if (viewModel.measurementPoints.size >= 2) {
+                                    val start = viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
+                                    val end = viewModel.measurementPoints.last()
+
+                                    childNodes += createMeasurement(
+                                        viewModel = viewModel,
+                                        engine = engine,
+                                        modelPools = modelPools,
+                                        modelLoader = modelLoader,
+                                        start = start,
+                                        end = end
+                                    )
+                                }
+
 
 
 
@@ -277,17 +341,32 @@ fun AR_Screen(viewModel: MainViewModel){
                                     val anchor = sessionState.value?.createAnchor(poseInFront)
                                     anchor?.let {
                                         val node = createAnchorNode(
+                                            viewModel = viewModel,
                                             engine = engine,
                                             modelLoader = modelLoader,
-                                            modelInstance = modelInstance,
+                                            modelPools = modelPools,
                                             materialLoader = materialLoader,
-                                            anchor = it,
-                                            model = viewModel.defaultModel
+                                            anchor = it
                                         )
                                         childNodes += node
                                     }
                                 }
 
+                                viewModel.measurementPoints.add(poseInFront!!)
+
+                                if (viewModel.measurementPoints.size >= 2) {
+                                    val start = viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
+                                    val end = viewModel.measurementPoints.last()
+
+                                    childNodes += createMeasurement(
+                                        viewModel = viewModel,
+                                        engine = engine,
+                                        modelPools = modelPools,
+                                        modelLoader = modelLoader,
+                                        start = start,
+                                        end = end
+                                    )
+                                }
 
                             },
                         contentAlignment = Alignment.Center
@@ -322,7 +401,7 @@ fun AR_Screen(viewModel: MainViewModel){
 
                                     val cube = CubeNode(
                                         engine = engine,
-                                        size = Float3(1f,1f,1f),
+                                        size = Float3(0.5f,0.5f,0.5f),
                                         materialInstance =
                                             when(index){
                                                 0 -> {
@@ -334,33 +413,37 @@ fun AR_Screen(viewModel: MainViewModel){
                                             }
 
                                     ).apply {
-                                        position = Position(pose.x, pose.y, pose.z)
+                                        parent = worldNode
+                                        position = pose
+
                                     }
 
                                     worldNode.addChildNode(cube)
                                 }
 
+                                Log.d("LatLngDebug", "Features: ${viewModel.currentFeatures}")
+                                viewModel.currentFeatures.forEachIndexed { index, feature ->
 
-//                                viewModel.markers.forEachIndexed { index, pointLatLng ->
-//
-//
-//                                    val pose = latLngToPose(origin.value, pointLatLng)
-//
-//                                    val anchor = sessionState.value?.createAnchor(pose)
-//
-//                                    anchor?.let {
-//                                        val node = createAnchorNode(
-//                                            engine = engine,
-//                                            modelLoader = modelLoader,
-//                                            modelInstance = modelInstance,
-//                                            materialLoader = materialLoader,
-//                                            anchor = it,
-//                                            model = viewModel.defaultModel
-//                                        )
-////                                        childNodes += node
-//                                        worldNode.addChildNode(node)
-//                                    }
-//                                }
+                                    val geometry = feature.geometry as Geometry.Point
+                                    Log.d("LatLngDebug", "Point: ${geometry.coord}")
+
+                                    val pose = latLngToPose(origin.value, geometry.coord)
+
+                                    val anchor = sessionState.value?.createAnchor(pose)
+
+                                    anchor?.let {
+                                        val node = createAnchorNode(
+                                            viewModel = viewModel,
+                                            engine = engine,
+                                            modelLoader = modelLoader,
+                                            modelPools = modelPools,
+                                            materialLoader = materialLoader,
+                                            anchor = it
+                                        )
+//                                        childNodes += node
+                                        worldNode.addChildNode(node)
+                                    }
+                                }
 
                             },
                         contentAlignment = Alignment.Center
@@ -374,6 +457,65 @@ fun AR_Screen(viewModel: MainViewModel){
 
 
                 }
+
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Top,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .padding(top = 20.dp)
+                            .width(160.dp)
+                            .background(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.background),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ){
+                        Text(
+                            modifier = Modifier
+                                .padding(10.dp),
+                            text = "Azimuth: " + String.format("%.2f", viewModel.azimuth),
+                            fontSize = 17.sp,
+                            color = Color.LightGray)
+                    }
+                }
+
+//                Column(
+//                    modifier = Modifier.fillMaxSize(),
+//                    verticalArrangement = Arrangement.Bottom,
+//                    horizontalAlignment = Alignment.CenterHorizontally
+//                ) {
+//                    Row(
+//                        modifier = Modifier
+//                            .padding(bottom = 110.dp)
+//                            .width(120.dp)
+//                            .background(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.background)
+//                            .clip(RoundedCornerShape(20.dp))
+//                            .clickable {
+//
+////                                viewModel.rotationQuaternion = dev.romainguy.kotlin.math.Quaternion.fromAxisAngle(Float3(0f, 1f, 0f), -viewModel.azimuth)
+//                                viewModel.rotation = Float3(0f, viewModel.meanAzimuth, 0f)
+//                                viewModel.isAzimuthReady = true
+//                            },
+//                        verticalAlignment = Alignment.CenterVertically,
+//                        horizontalArrangement = Arrangement.Center
+//                    ){
+//                        Text(
+//                            modifier = Modifier
+//                                .padding(10.dp),
+//                            text = when(viewModel.isWorldNodeOriented){
+//                                true -> {
+//                                    "Zorientowano"
+//                                }
+//                                false -> {
+//                                    "Zorientuj scenę"
+//                                }
+//                            },
+//                            fontSize = 12.sp,
+//                            color = colorResource(R.color.teal_200))
+//                    }
+//                }
+
             }
         }
     }
@@ -381,20 +523,21 @@ fun AR_Screen(viewModel: MainViewModel){
 
 
 fun createAnchorNode(
+    viewModel: MainViewModel,
     engine: Engine,
     modelLoader: ModelLoader,
-    modelInstance: MutableList<ModelInstance>,
+    modelPools: MutableMap<String, MutableList<ModelInstance>>,
     materialLoader: MaterialLoader,
-    anchor: Anchor,
-    model: String
+    anchor: Anchor
 ): AnchorNode {
+
     val anchorNode = AnchorNode(engine = engine, anchor = anchor)
     val modelNode = ModelNode(
-        modelInstance = modelInstance.apply {
-            if(isEmpty()){
-                this += modelLoader.createInstancedModel(model, 10)
-            }
-        }.removeAt(modelInstance.lastIndex),
+        modelInstance = getModelInstance(
+            modelPath = viewModel.defaultModel,
+            modelLoader = modelLoader,
+            pools = modelPools
+        ),
         scaleToUnits = 0.3f,
     ).apply {
         isEditable = true
@@ -404,7 +547,11 @@ fun createAnchorNode(
         engine = engine,
         size = modelNode.extents,
         center = modelNode.center,
-        materialInstance = materialLoader.createColorInstance(Color.LightGray)
+        materialInstance = materialLoader.createColorInstance(
+            color = Color.White,
+            roughness = 1.0f,     // MAT
+            reflectance = 0.0f    // zero odbić
+        )
 
     ).apply {
         isVisible = false
@@ -415,6 +562,20 @@ fun createAnchorNode(
 
 
     return anchorNode
+}
+
+fun getModelInstance(
+    modelPath: String,
+    modelLoader: ModelLoader,
+    pools: MutableMap<String, MutableList<ModelInstance>>,
+    poolSize: Int = 100
+): ModelInstance {
+
+    val pool = pools.getOrPut(modelPath) {
+        modelLoader.createInstancedModel(modelPath, poolSize).toMutableList()
+    }
+
+    return pool.removeAt(pool.lastIndex)
 }
 
 
@@ -443,9 +604,145 @@ fun latLngToPose(origin: LatLng, target: LatLng): Pose {
 //    return Pose(floatArrayOf(rx, 0f, rz), floatArrayOf(0f,0f,0f,0f))
 }
 
-fun rotateByBearing(x: Float, z: Float, bearing: Float): Pair<Float, Float> {
-    val rad = Math.toRadians(bearing.toDouble())
-    val rotatedX = (x * cos(rad) - z * sin(rad)).toFloat()
-    val rotatedZ = (x * sin(rad) + z * cos(rad)).toFloat()
-    return rotatedX to rotatedZ
+fun createMeasurement(
+    viewModel: MainViewModel,
+    engine: Engine,
+    modelPools: MutableMap<String, MutableList<ModelInstance>>,
+    modelLoader: ModelLoader,
+    start: Pose,
+    end: Pose): Node {
+
+    val startPos = Float3(start.tx(), start.ty(), start.tz())
+    val endPos = Float3(end.tx(), end.ty(), end.tz())
+
+    val dir = endPos - startPos
+    val distance = distance(startPos, endPos)
+
+    val center = (startPos + endPos) * 0.5f
+
+    val node = Node(engine)
+    node.worldPosition = center
+
+    val yaw = atan2(dir.x, dir.z)
+    val pitch = -atan2(dir.y, sqrt(dir.x * dir.x + dir.z * dir.z))
+
+    val yawDeg = Math.toDegrees(yaw.toDouble()).toFloat()
+    val pitchDeg = Math.toDegrees(pitch.toDouble()).toFloat()
+
+    // Obrót w stronę drugiego punktu
+    node.worldRotation = Float3(
+        pitchDeg,
+        yawDeg,
+        0f
+    )
+
+    Log.d("RotationDebug", node.worldRotation.toString())
+
+    createLineNode(
+        viewModel,
+        node,
+        distance,
+        modelPools = modelPools,
+        modelLoader
+    )
+
+    createTextNode(
+        viewModel = viewModel,
+        parentNode = node,
+        distance = distance,
+        modelLoader = modelLoader,
+        modelPools = modelPools
+    )
+
+    return node
 }
+
+fun createLineNode(
+    viewModel: MainViewModel,
+    parentNode: Node,
+    distance: Float,
+    modelPools: MutableMap<String, MutableList<ModelInstance>>,
+    modelLoader: ModelLoader
+){
+
+    ModelNode(
+        modelInstance = getModelInstance(
+            modelPath = viewModel.cylinderModel,
+            modelLoader = modelLoader,
+            pools = modelPools
+        ),
+        centerOrigin = Float3(0f, 0f, 0f)
+    ).apply {
+        rotation = Float3(
+            90f,
+            0f,
+            90f
+        )
+        scale = Float3(
+            0.02f,
+            distance/2,
+            0.02f,
+        )
+        parent = parentNode
+    }
+
+
+}
+
+fun createTextNode(
+    viewModel: MainViewModel,
+    parentNode: Node,
+    distance: Float,
+    modelLoader: ModelLoader,
+    modelPools: MutableMap<String, MutableList<ModelInstance>>,
+
+){
+
+
+    val text = String.format(Locale.US, "%.2f m", distance)
+
+    val totalWidth = text.sumOf {
+        (viewModel.charWidths[it] ?: 0.05f).toDouble()
+    }.toFloat()
+
+    var cursorZ = -totalWidth / 2f
+
+
+    text.forEach { char ->
+        val modelPath = modelForChar(char) ?: run {
+            cursorZ += viewModel.charWidths[char] ?: 0.03f
+            return@forEach
+        }
+
+        ModelNode(
+            modelInstance = getModelInstance(
+                modelPath = modelPath,
+                modelLoader = modelLoader,
+                pools = modelPools
+            )
+        ).apply {
+            position = Float3(0f, 0.05f, cursorZ)
+            rotation = Float3(0f, -90f, 0f)
+            scale = Float3(0.07f)
+            parent = parentNode
+        }
+
+        cursorZ += viewModel.charWidths[char] ?: 0.05f
+    }
+
+
+}
+
+fun modelForChar(c: Char): String? =
+    when (c) {
+        '0','1','2','3','4','5','6','7','8','9' -> "models/$c.glb"
+        '.' -> "models/dot.glb"
+        'm' -> "models/m.glb"
+        ' ' -> null // tylko odstęp
+        else -> null
+    }
+
+fun distance(a: Float3, b: Float3): Float =
+    sqrt(
+        (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)
+    )
