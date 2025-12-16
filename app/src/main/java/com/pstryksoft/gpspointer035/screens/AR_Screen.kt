@@ -291,6 +291,23 @@ fun AR_Screen(viewModel: MainViewModel){
                                     }
                                 }
 
+                                viewModel.measurementPoints.add(poseLocation!!)
+
+                                if (viewModel.measurementPoints.size >= 2) {
+                                    val start = viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
+                                    val end = viewModel.measurementPoints.last()
+
+                                    childNodes += createMeasurement(
+                                        viewModel = viewModel,
+                                        engine = engine,
+                                        modelPools = modelPools,
+                                        modelLoader = modelLoader,
+                                        start = start,
+                                        end = end
+                                    )
+                                }
+
+
 
 
 
@@ -344,9 +361,6 @@ fun AR_Screen(viewModel: MainViewModel){
                                     childNodes += createMeasurement(
                                         viewModel = viewModel,
                                         engine = engine,
-                                        context = context,
-                                        ownerView = ownerView.value!!,
-                                        viewAttachmentManager = viewAttachmentManager.value!!,
                                         modelPools = modelPools,
                                         modelLoader = modelLoader,
                                         start = start,
@@ -592,9 +606,6 @@ fun latLngToPose(origin: LatLng, target: LatLng): Pose {
 
 fun createMeasurement(
     viewModel: MainViewModel,
-    context: Context,
-    ownerView: android.view.View,
-    viewAttachmentManager: ViewAttachmentManager,
     engine: Engine,
     modelPools: MutableMap<String, MutableList<ModelInstance>>,
     modelLoader: ModelLoader,
@@ -637,13 +648,9 @@ fun createMeasurement(
 
     createTextNode(
         viewModel = viewModel,
-        ownerView = ownerView,
-        viewAttachmentManager = viewAttachmentManager,
-        engine = engine,
         parentNode = node,
         distance = distance,
         modelLoader = modelLoader,
-        context = context,
         modelPools = modelPools
     )
 
@@ -684,70 +691,13 @@ fun createLineNode(
 
 fun createTextNode(
     viewModel: MainViewModel,
-    ownerView: android.view.View,
-    viewAttachmentManager: ViewAttachmentManager,
-    engine: Engine,
     parentNode: Node,
     distance: Float,
     modelLoader: ModelLoader,
-    context: Context,
     modelPools: MutableMap<String, MutableList<ModelInstance>>,
 
 ){
 
-
-//    ModelNode(
-//        modelInstance = getModelInstance(
-//            modelPath = when(distance.toString().first()){
-//                '0' -> {
-//                    Log.d("ModelDebug", "Model: models/0.glb")
-//                    "models/0.glb"
-//                }
-//                '1' -> {
-//                    Log.d("ModelDebug", "Model: models/1.glb")
-//                    "models/1.glb"
-//                }
-//                else -> {
-//                    Log.d("ModelDebug", "Model: models/2.glb")
-//                    "models/2.glb"
-//                }
-//            },
-//            modelLoader = modelLoader,
-//            pools = modelPools
-//        ),
-//        centerOrigin = Float3(0f, 0.07f, 0f)
-//    ).apply {
-//        rotation = Float3(
-//            0f,
-//            -90f,
-//            0f
-//        )
-//        scale = Float3(0.07f)
-//        parent = parentNode
-//
-//    }
-//
-//    ModelNode(
-//        modelInstance = getModelInstance(
-//            modelPath = "models/m.glb",
-//            modelLoader = modelLoader,
-//            pools = modelPools
-//        ),
-//        centerOrigin = Float3(0f, 0.1f, 0.5f)
-//    ).apply {
-//        rotation = Float3(
-//            0f,
-//            -90f,
-//            0f
-//        )
-//        scale = Float3(
-//            0.07f,
-//            0.07f,
-//            0.07f,
-//        )
-//        parent = parentNode
-//
-//    }
 
     val text = String.format(Locale.US, "%.2f m", distance)
 
