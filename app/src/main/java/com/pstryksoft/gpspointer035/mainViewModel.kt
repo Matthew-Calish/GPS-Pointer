@@ -150,6 +150,22 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     var defaultModel by mutableStateOf("models/ball.glb")
     var cylinderModel by mutableStateOf("models/Cylinder.glb")
 
+    val charWidths = mapOf(
+        '0' to 0.03f,
+        '1' to 0.03f,
+        '2' to 0.04f,
+        '3' to 0.04f,
+        '4' to 0.04f,
+        '5' to 0.04f,
+        '6' to 0.04f,
+        '7' to 0.04f,
+        '8' to 0.04f,
+        '9' to 0.04f,
+        '.' to 0.02f,
+        'm' to 0.03f,
+        ' ' to 0.01f
+    )
+
     var arSessionIsTracking by mutableStateOf(false)
     var isAzimuthReady by mutableStateOf(false)
     var isWorldNodeOriented by mutableStateOf(false)

@@ -3,8 +3,6 @@ package com.pstryksoft.gpspointer035.screens
 import android.content.Context
 import android.util.Log
 import android.view.MotionEvent
-import android.widget.FrameLayout
-import android.widget.TextView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +25,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ComposeNode
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,14 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.viewmodel.compose.viewModel
 
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
 import io.github.sceneview.ar.ARScene
@@ -52,8 +44,6 @@ import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 
 import com.google.android.filament.Engine
-import com.google.android.filament.View
-import com.google.android.filament.gltfio.MaterialProvider
 import com.google.android.gms.maps.model.LatLng
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
@@ -63,31 +53,21 @@ import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 
-import com.google.ar.sceneform.rendering.ShapeFactory
 import com.google.ar.sceneform.rendering.ViewAttachmentManager
-import com.google.ar.sceneform.rendering.ViewRenderable
 import com.pstryksoft.gpspointer035.MainViewModel
-import com.pstryksoft.gpspointer035.R
 import com.pstryksoft.gpspointer035.database.Geometry
 import dev.romainguy.kotlin.math.Float3
-import io.github.sceneview.SceneView
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.arcore.isValid
-import io.github.sceneview.ar.localScale
 import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.ar.rememberARCameraNode
-import io.github.sceneview.collision.Vector3
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.node.CubeNode
-import io.github.sceneview.node.CylinderNode
-import io.github.sceneview.node.LightNode
-import io.github.sceneview.node.ViewNode
 
 import io.github.sceneview.rememberCollisionSystem
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberNode
@@ -96,10 +76,9 @@ import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
 
-import kotlinx.coroutines.delay
+import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 
@@ -664,7 +643,8 @@ fun createMeasurement(
         parentNode = node,
         distance = distance,
         modelLoader = modelLoader,
-        context = context
+        context = context,
+        modelPools = modelPools
     )
 
     return node
@@ -699,6 +679,7 @@ fun createLineNode(
         parent = parentNode
     }
 
+
 }
 
 fun createTextNode(
@@ -709,61 +690,107 @@ fun createTextNode(
     parentNode: Node,
     distance: Float,
     modelLoader: ModelLoader,
-    context: Context
+    context: Context,
+    modelPools: MutableMap<String, MutableList<ModelInstance>>,
 
 ){
 
-    val androidTextView = TextView(context).apply {
-        text = "${distance.toInt()} m"
-        textSize = 40f
-        setTextColor(android.graphics.Color.WHITE)
-        setBackgroundColor(android.graphics.Color.RED)
-        gravity = android.view.Gravity.CENTER
 
-        layoutParams = android.view.ViewGroup.LayoutParams(
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-//        measure(
-//            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-//            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+//    ModelNode(
+//        modelInstance = getModelInstance(
+//            modelPath = when(distance.toString().first()){
+//                '0' -> {
+//                    Log.d("ModelDebug", "Model: models/0.glb")
+//                    "models/0.glb"
+//                }
+//                '1' -> {
+//                    Log.d("ModelDebug", "Model: models/1.glb")
+//                    "models/1.glb"
+//                }
+//                else -> {
+//                    Log.d("ModelDebug", "Model: models/2.glb")
+//                    "models/2.glb"
+//                }
+//            },
+//            modelLoader = modelLoader,
+//            pools = modelPools
+//        ),
+//        centerOrigin = Float3(0f, 0.07f, 0f)
+//    ).apply {
+//        rotation = Float3(
+//            0f,
+//            -90f,
+//            0f
 //        )
+//        scale = Float3(0.07f)
+//        parent = parentNode
+//
+//    }
+//
+//    ModelNode(
+//        modelInstance = getModelInstance(
+//            modelPath = "models/m.glb",
+//            modelLoader = modelLoader,
+//            pools = modelPools
+//        ),
+//        centerOrigin = Float3(0f, 0.1f, 0.5f)
+//    ).apply {
+//        rotation = Float3(
+//            0f,
+//            -90f,
+//            0f
+//        )
+//        scale = Float3(
+//            0.07f,
+//            0.07f,
+//            0.07f,
+//        )
+//        parent = parentNode
+//
+//    }
+
+    val text = String.format(Locale.US, "%.2f m", distance)
+
+    val totalWidth = text.sumOf {
+        (viewModel.charWidths[it] ?: 0.05f).toDouble()
+    }.toFloat()
+
+    var cursorZ = -totalWidth / 2f
+
+
+    text.forEach { char ->
+        val modelPath = modelForChar(char) ?: run {
+            cursorZ += viewModel.charWidths[char] ?: 0.03f
+            return@forEach
+        }
+
+        ModelNode(
+            modelInstance = getModelInstance(
+                modelPath = modelPath,
+                modelLoader = modelLoader,
+                pools = modelPools
+            )
+        ).apply {
+            position = Float3(0f, 0.05f, cursorZ)
+            rotation = Float3(0f, -90f, 0f)
+            scale = Float3(0.07f)
+            parent = parentNode
+        }
+
+        cursorZ += viewModel.charWidths[char] ?: 0.05f
     }
 
-
-    val textNode = ViewNode(
-        engine = engine,
-        modelLoader = modelLoader,
-        viewAttachmentManager = viewAttachmentManager,
-    ).apply {
-
-        worldPosition = Float3(0f,0.5f,0f)
-
-        isVisible = true
-
-    }
-
-    ViewRenderable
-        .builder()
-        .setView(context, androidTextView)
-        .build(engine)
-        .thenAccept { renderable ->
-
-            Log.d("AR_TEXT_DEBUG", "Renderable stworzony pomyślnie!")
-
-            textNode.parent = parentNode
-            textNode.setRenderable(renderable)
-            textNode.isVisible = true
-            textNode.scale = Float3(20f)
-
-
-        }
-        .exceptionally { throwable ->
-            Log.e("AR_TEXT_DEBUG", "Blad")
-            null
-        }
 
 }
+
+fun modelForChar(c: Char): String? =
+    when (c) {
+        '0','1','2','3','4','5','6','7','8','9' -> "models/$c.glb"
+        '.' -> "models/dot.glb"
+        'm' -> "models/m.glb"
+        ' ' -> null // tylko odstęp
+        else -> null
+    }
 
 fun distance(a: Float3, b: Float3): Float =
     sqrt(
