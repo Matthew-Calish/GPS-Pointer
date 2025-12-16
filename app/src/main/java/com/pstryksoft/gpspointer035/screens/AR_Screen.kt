@@ -1,7 +1,10 @@
 package com.pstryksoft.gpspointer035.screens
 
+import android.content.Context
 import android.util.Log
 import android.view.MotionEvent
+import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ComposeNode
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,10 +35,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
@@ -45,6 +52,7 @@ import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 
 import com.google.android.filament.Engine
+import com.google.android.filament.View
 import com.google.android.filament.gltfio.MaterialProvider
 import com.google.android.gms.maps.model.LatLng
 import com.google.ar.core.Anchor
@@ -54,13 +62,19 @@ import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
+
 import com.google.ar.sceneform.rendering.ShapeFactory
+import com.google.ar.sceneform.rendering.ViewAttachmentManager
+import com.google.ar.sceneform.rendering.ViewRenderable
 import com.pstryksoft.gpspointer035.MainViewModel
 import com.pstryksoft.gpspointer035.R
 import com.pstryksoft.gpspointer035.database.Geometry
 import dev.romainguy.kotlin.math.Float3
+import io.github.sceneview.SceneView
+import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.arcore.isValid
+import io.github.sceneview.ar.localScale
 import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.collision.Vector3
@@ -69,6 +83,8 @@ import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.CylinderNode
 import io.github.sceneview.node.LightNode
+import io.github.sceneview.node.ViewNode
+
 import io.github.sceneview.rememberCollisionSystem
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMainLightNode
@@ -79,6 +95,7 @@ import io.github.sceneview.rememberNodes
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
+
 import kotlinx.coroutines.delay
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -91,17 +108,27 @@ fun AR_Screen(viewModel: MainViewModel){
 
     GPSpointer035Theme {
 
+        val ownerView = remember { mutableStateOf<android.view.View?>(null) }
+
+        val context = LocalContext.current
+
+
         Surface(
             modifier = Modifier,
             color = MaterialTheme.colorScheme.background
         ) {
-            val context = LocalContext.current
+
 
             val origin = remember { mutableStateOf(viewModel.currentLocation) }
 //            val origin = remember { mutableStateOf(LatLng(50.019795, 20.007814)) }
 
             val engine = rememberEngine()
             val scene = rememberScene(engine)
+
+            var sceneView: ARSceneView
+            // Zamiast ownerView: View
+            val viewAttachmentManager = remember { mutableStateOf<ViewAttachmentManager?>(null) }
+
 
             val modelLoader = rememberModelLoader(engine)
             val materialLoader = rememberMaterialLoader(engine)
@@ -114,6 +141,7 @@ fun AR_Screen(viewModel: MainViewModel){
 
             val view = rememberView(engine)
             val collisionSystem = rememberCollisionSystem(view)
+
             val sessionState = remember { mutableStateOf<Session?>(null) }
 
 
@@ -132,6 +160,28 @@ fun AR_Screen(viewModel: MainViewModel){
             worldNode.isPositionEditable = true
             worldNode.isRotationEditable = true
             worldNode.isScaleEditable = true
+
+//            LaunchedEffect(ownerView) {
+//                if(ownerView.value != null){
+//                    ViewNode2(
+//                        engine = engine,
+//                        windowManager = nodeManager,
+//                        materialLoader = materialLoader,
+//                        view = ownerView.value!!,
+//                    ).apply {
+//
+//                        worldPosition = Float3(0f,0.5f,0f)
+//                        parent = worldNode
+//                        this.Layout(
+//                            context = context
+//                        )
+//                        isVisible = true
+//
+//                    }
+//                }
+//            }
+
+
 
 
             LaunchedEffect(viewModel.arSessionIsTracking) {
@@ -169,6 +219,13 @@ fun AR_Screen(viewModel: MainViewModel){
                     modelLoader = modelLoader,
                     collisionSystem = collisionSystem,
                     planeRenderer = false,
+                    onViewCreated = {
+                        sceneView = this
+                        ownerView.value = this.rootView
+
+                        viewAttachmentManager.value = ViewAttachmentManager(this.context, this)
+
+                    },
                     onTrackingFailureChanged = {
                         trackingFailureReason.value = it
                     },
@@ -188,6 +245,7 @@ fun AR_Screen(viewModel: MainViewModel){
                             false -> Config.DepthMode.DISABLED
 
                         }
+
                         config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
 
                     },
@@ -307,6 +365,9 @@ fun AR_Screen(viewModel: MainViewModel){
                                     childNodes += createMeasurement(
                                         viewModel = viewModel,
                                         engine = engine,
+                                        context = context,
+                                        ownerView = ownerView.value!!,
+                                        viewAttachmentManager = viewAttachmentManager.value!!,
                                         modelPools = modelPools,
                                         modelLoader = modelLoader,
                                         start = start,
@@ -552,44 +613,20 @@ fun latLngToPose(origin: LatLng, target: LatLng): Pose {
 
 fun createMeasurement(
     viewModel: MainViewModel,
+    context: Context,
+    ownerView: android.view.View,
+    viewAttachmentManager: ViewAttachmentManager,
     engine: Engine,
     modelPools: MutableMap<String, MutableList<ModelInstance>>,
     modelLoader: ModelLoader,
     start: Pose,
     end: Pose): Node {
 
-    val lineNode = createLineNode(
-        viewModel,
-        engine,
-        modelPools = modelPools,
-        modelLoader,
-        start,
-        end
-    )
-
-    return lineNode
-
-//    val distance = distanceBetween(start, end)
-//    val label = String.format("%.2f m", distance)
-//
-//    val textNode = createTextNode(context, label, lineNode.worldPosition)
-//    childNodes += textNode
-}
-
-fun createLineNode(
-    viewModel: MainViewModel,
-    engine: Engine,
-    modelPools: MutableMap<String, MutableList<ModelInstance>>,
-    modelLoader: ModelLoader,
-    start: Pose,
-    end: Pose
-): Node {
-
     val startPos = Float3(start.tx(), start.ty(), start.tz())
     val endPos = Float3(end.tx(), end.ty(), end.tz())
 
     val dir = endPos - startPos
-    val length = distance(startPos, endPos)
+    val distance = distance(startPos, endPos)
 
     val center = (startPos + endPos) * 0.5f
 
@@ -611,6 +648,36 @@ fun createLineNode(
 
     Log.d("RotationDebug", node.worldRotation.toString())
 
+    createLineNode(
+        viewModel,
+        node,
+        distance,
+        modelPools = modelPools,
+        modelLoader
+    )
+
+    createTextNode(
+        viewModel = viewModel,
+        ownerView = ownerView,
+        viewAttachmentManager = viewAttachmentManager,
+        engine = engine,
+        parentNode = node,
+        distance = distance,
+        modelLoader = modelLoader,
+        context = context
+    )
+
+    return node
+}
+
+fun createLineNode(
+    viewModel: MainViewModel,
+    parentNode: Node,
+    distance: Float,
+    modelPools: MutableMap<String, MutableList<ModelInstance>>,
+    modelLoader: ModelLoader
+){
+
     ModelNode(
         modelInstance = getModelInstance(
             modelPath = viewModel.cylinderModel,
@@ -619,15 +686,83 @@ fun createLineNode(
         ),
         centerOrigin = Float3(0f, 0f, 0f)
     ).apply {
-        scale = Float3(
-            0.1f,
-            0.1f,
-            length / 2f
+        rotation = Float3(
+            90f,
+            0f,
+            90f
         )
-        parent = node
+        scale = Float3(
+            0.02f,
+            distance/2,
+            0.02f,
+        )
+        parent = parentNode
     }
 
-    return node
+}
+
+fun createTextNode(
+    viewModel: MainViewModel,
+    ownerView: android.view.View,
+    viewAttachmentManager: ViewAttachmentManager,
+    engine: Engine,
+    parentNode: Node,
+    distance: Float,
+    modelLoader: ModelLoader,
+    context: Context
+
+){
+
+    val androidTextView = TextView(context).apply {
+        text = "${distance.toInt()} m"
+        textSize = 40f
+        setTextColor(android.graphics.Color.WHITE)
+        setBackgroundColor(android.graphics.Color.RED)
+        gravity = android.view.Gravity.CENTER
+
+        layoutParams = android.view.ViewGroup.LayoutParams(
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+//        measure(
+//            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+//            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+//        )
+    }
+
+
+    val textNode = ViewNode(
+        engine = engine,
+        modelLoader = modelLoader,
+        viewAttachmentManager = viewAttachmentManager,
+    ).apply {
+
+        worldPosition = Float3(0f,0.5f,0f)
+
+        isVisible = true
+
+    }
+
+    ViewRenderable
+        .builder()
+        .setView(context, androidTextView)
+        .build(engine)
+        .thenAccept { renderable ->
+
+            Log.d("AR_TEXT_DEBUG", "Renderable stworzony pomyślnie!")
+
+            textNode.parent = parentNode
+            textNode.setRenderable(renderable)
+            textNode.isVisible = true
+            textNode.scale = Float3(20f)
+
+
+        }
+        .exceptionally { throwable ->
+            Log.e("AR_TEXT_DEBUG", "Blad")
+            null
+        }
+
 }
 
 fun distance(a: Float3, b: Float3): Float =

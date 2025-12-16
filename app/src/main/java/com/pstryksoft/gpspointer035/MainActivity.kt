@@ -99,7 +99,7 @@ import kotlin.math.atan2
 
 
 
-class MainActivity : ComponentActivity(), SensorEventListener {
+class MainActivity : ComponentActivity() {
 
     private val mainVM: MainViewModel by viewModels{
         ViewModelProvider.AndroidViewModelFactory.getInstance(application)
@@ -125,15 +125,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             mainVM.startTrackingSatellites(this)
         }
 
-        mainVM.accelerometer?.let { sensor ->
-            // Użyj bezpośrednio mainVM.sensorManager zamiast mainVM.getSensorManager()
-            mainVM.sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
-        }
-
-        // Zamiast mainVM.getMagnetometer()?.let { ... } użyj bezpośrednio mainVM.magnetometer
-        mainVM.magnetometer?.let { sensor ->
-            mainVM.sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
-        }
 
     }
 
@@ -147,9 +138,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             mainVM.fusedLocationProviderClient.removeLocationUpdates(it)
         }
 
-        mainVM.sensorManager.unregisterListener(this)
-        Log.d("Sensors", "Sensors unregistered")
-
     }
 
 
@@ -158,25 +146,9 @@ class MainActivity : ComponentActivity(), SensorEventListener {
     private val gravityMatrix = FloatArray(3)
     private val geomagneticMatrix = FloatArray(3)
 
-    override fun onSensorChanged(event: SensorEvent) {
-//        Log.d("AR_HEADING", "Sensor changed")
-        // Sprawdzamy, który sensor wysłał dane
-        if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
-            // Kopiujemy dane do naszej tablicy gravityMatrix
-            System.arraycopy(event.values, 0, gravityMatrix, 0, event.values.size)
-        } else if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) {
-            // Kopiujemy dane do naszej tablicy geomagneticMatrix
-            System.arraycopy(event.values, 0, geomagneticMatrix, 0, event.values.size)
-        }
 
-        // Wywołujemy funkcję obliczającą orientację
-        calculateOrientation()
-    }
 
-    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-        // Możesz logować zmiany dokładności lub ignorować tę metodę
-        Log.d("LatLngDebug", "Accuracy changed for ${sensor?.name}: $accuracy")
-    }
+
 
     private var currentHeading = 0f // Zapisany aktualny kąt azymutu
 
@@ -217,33 +189,12 @@ class MainActivity : ComponentActivity(), SensorEventListener {
             // Zapisz azymut (heading), np. 0 to Północ, 90 to Wschód
             currentHeading = degrees
 
-            // Tutaj wywołaj funkcję korygującą scenę
-            correctArSceneOrientation(currentHeading)
         }
         else{
             Log.d("AR_HEADING", "Getrotationmatrix blad")
         }
     }
 
-
-    fun correctArSceneOrientation(currentHeading: Float) {
-        // Sprawdzamy, czy kąt korekcyjny jest już ustawiony
-        if (mainVM.rotationCorrectionAngle == null) {
-
-            // Zapisujemy azymut (kierunek Północy), gdy AR zaczyna śledzić
-            val initialHeading = currentHeading
-
-            // Kąt obrotu, który jest stałą korekcyjną na czas trwania sesji
-            // Ten kąt PÓŹNIEJ OBRÓCI punkty z układu geo (+Z=Północ) do układu AR (+Z=Kamera)
-
-//            mainVM.rotationCorrectionAngle = initialHeading
-
-            Log.d("AR Compass", "Initial AR Heading set to: $initialHeading")
-        }
-        else{
-//            Log.d("AR_HEADING", "Blad")
-        }
-    }
 
     @SuppressLint("MissingPermission")
     private fun startLocationUpdates() {
@@ -552,12 +503,6 @@ class MainActivity : ComponentActivity(), SensorEventListener {
 
                     azimuthCounter = 0
 
-                    //trzeba dodac mechanizm sprawdzajacy czy azymut jest stabilny
-//                    if (!mainVM.isWorldNodeOriented && mainVM.arSessionIsTracking) {
-//
-//                        orientWorldNode(azimuth)
-//
-//                    }
                 }
 
             }
