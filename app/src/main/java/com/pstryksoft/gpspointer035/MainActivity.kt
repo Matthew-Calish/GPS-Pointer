@@ -27,7 +27,6 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
@@ -54,8 +53,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -63,22 +60,17 @@ import dev.romainguy.kotlin.math.Float3
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.MapsInitializer
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
 import com.google.maps.android.compose.rememberCameraPositionState
-
 import com.pstryksoft.gpspointer035.database.GeoFeature
-import com.pstryksoft.gpspointer035.database.Geometry
+import com.pstryksoft.gpspointer035.database.funs.deleteProject
 import com.pstryksoft.gpspointer035.database.funs.loadFeaturesGeoJson
 import com.pstryksoft.gpspointer035.database.funs.loadProjectIds
 import com.pstryksoft.gpspointer035.database.funs.loadProjectMeta
-import com.pstryksoft.gpspointer035.database.funs.saveFeaturesGeoJson
 import com.pstryksoft.gpspointer035.database.funs.saveProjectMeta
-import com.pstryksoft.gpspointer035.database.lengthMeters
 import com.pstryksoft.gpspointer035.dialogs.AddProjectDialog
-import com.pstryksoft.gpspointer035.panels.MapMode
 import com.pstryksoft.gpspointer035.screens.AR_Screen
 import com.pstryksoft.gpspointer035.screens.DataScreen
 import com.pstryksoft.gpspointer035.screens.HomeScreen
@@ -309,9 +301,14 @@ class MainActivity : ComponentActivity() {
             val avgAltitude = filteredLocations.map { it.altitude }.average()
             val avgAccuracy = filteredLocations.map { it.accuracy }.average().toFloat()
 
-            mainVM.fileContent = "${avgLatitude};${avgLongitude};${avgAltitude}\n"
-            appendTextFileInDocuments(this@MainActivity, mainVM.fileName, mainVM.fileContent)
-            mainVM.addMarker(mainVM.currentLocation)
+            mainVM.longMeasuredLocation = LatLng(avgLatitude, avgLongitude)
+
+
+
+
+//            mainVM.fileContent = "${avgLatitude};${avgLongitude};${avgAltitude}\n"
+//            appendTextFileInDocuments(this@MainActivity, mainVM.fileName, mainVM.fileContent)
+//            mainVM.addMarker(mainVM.currentLocation)
 
 
 
@@ -444,19 +441,9 @@ class MainActivity : ComponentActivity() {
 
         return Float3(roll, pitch, yaw)
     }
-
-
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-
-        super.onCreate(savedInstanceState)
-
-        val context = applicationContext
-
-
-        MapsInitializer.initialize(this, MapsInitializer.Renderer.LATEST){}
-
-        //load projects
+    fun loadProjects(context: Context) {
+        mainVM.projectIDsToLoad.clear()
+        mainVM.projectList.clear()
 
         val projectsDir = File(this.filesDir, "projects")
         val ids = loadProjectIds(projectsDir)
@@ -472,10 +459,26 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    }
 
 
 
 
+
+
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+
+        super.onCreate(savedInstanceState)
+
+        val context = applicationContext
+
+
+        MapsInitializer.initialize(this, MapsInitializer.Renderer.LATEST){}
+
+        //load projects
+
+        loadProjects(context)
 //        mainVM.setupSensors(context = this)
 
 
@@ -590,7 +593,6 @@ class MainActivity : ComponentActivity() {
                         selectedTabIndex = selectedTab,
                         modifier = Modifier
                             .background(MaterialTheme.colorScheme.background)
-                            .padding(top = (screenHeight * 0.05).dp)
                     ) {
                         tabItems.forEachIndexed { index, tabItem ->
                             Tab(
@@ -617,7 +619,6 @@ class MainActivity : ComponentActivity() {
                     }
                     when (selectedTab){
                         0 -> {
-
                             when(mainVM.locationIsReadyAR){
                                 true -> {
 
@@ -627,158 +628,21 @@ class MainActivity : ComponentActivity() {
                                 }
                                 false -> {}
                             }
-
                         }
 
                         1 ->HomeScreen(onClick = {
-                            mainVM.fileContent = "${mainVM.currentLocation.latitude};${mainVM.currentLocation.longitude};${mainVM.altitude}\n"
-
-                            cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(mainVM.currentLocation, 18f))
-
-
-                            //appendTextFileInDocuments(this@MainActivity, mainVM.fileName, mainVM.fileContent)
-                            when(mainVM.currentMode){
-                                MapMode.POINT -> {
-                                    val point = Geometry.Point(mainVM.currentLocation)
-                                    mainVM.addFeature(GeoFeature(mainVM.projectFeaturesMaxId.toString(), point))
-                                    mainVM.projectFeaturesMaxId += 1
-                                    lifecycleScope.launch {
-                                        saveFeaturesGeoJson(context,
-                                            mainVM.currentProjectMeta.value?.id ?: java.util.UUID.randomUUID().toString(), mainVM.currentFeatures)
-                                    }
-                                }
-                                MapMode.POLYGON -> {
-                                    val loc = mainVM.currentLocation
-                                    val features = mainVM.currentFeatures
-                                    val lastIndex = features.size - 1
-
-                                    // -- helpery --
-                                    fun haversineDistance(a: LatLng, b: LatLng): Double {
-                                        val R = 6_371_000.0 // meters
-                                        val lat1 = Math.toRadians(a.latitude)
-                                        val lat2 = Math.toRadians(b.latitude)
-                                        val dLat = lat2 - lat1
-                                        val dLon = Math.toRadians(b.longitude - a.longitude)
-                                        val sinDLat = Math.sin(dLat / 2.0)
-                                        val sinDLon = Math.sin(dLon / 2.0)
-                                        val aa = sinDLat * sinDLat + Math.cos(lat1) * Math.cos(lat2) * sinDLon * sinDLon
-                                        val c = 2.0 * Math.atan2(Math.sqrt(aa), Math.sqrt(1.0 - aa))
-                                        return R * c
-                                    }
-
-                                    // planar projection around central latitude (good for small/medium polygons)
-                                    fun latLonToXY(p: LatLng, lat0Rad: Double): Pair<Double, Double> {
-                                        val R = 6_371_000.0
-                                        val x = R * Math.toRadians(p.longitude) * Math.cos(lat0Rad)
-                                        val y = R * Math.toRadians(p.latitude)
-                                        return x to y
-                                    }
-
-                                    fun polygonAreaMeters2(ring: List<LatLng>): Double {
-                                        if (ring.size < 3) return 0.0
-                                        // use equirectangular projection around mean latitude, then shoelace
-                                        val lat0Rad = Math.toRadians(ring.map { it.latitude }.average())
-                                        val pts = ring.map { latLonToXY(it, lat0Rad) }
-                                        var sum = 0.0
-                                        for (i in pts.indices) {
-                                            val (x1, y1) = pts[i]
-                                            val (x2, y2) = pts[(i + 1) % pts.size]
-                                            sum += x1 * y2 - x2 * y1
-                                        }
-                                        return kotlin.math.abs(sum) * 0.5
-                                    }
-
-                                    fun polygonPerimeterMeters(ring: List<LatLng>): Double {
-                                        if (ring.size < 2) return 0.0
-                                        var perim = 0.0
-                                        for (i in 0 until ring.size - 1) perim += haversineDistance(ring[i], ring[i + 1])
-                                        // close the ring (last -> first)
-                                        perim += haversineDistance(ring.last(), ring.first())
-                                        return perim
-                                    }
-                                    // -- koniec helperów --
-
-                                    if (lastIndex >= 0 && features[lastIndex].geometry is Geometry.Polygon) {
-                                        // dopisz punkt do istniejącego Polygon (używamy outer ring = rings[0])
-                                        val lastFeature = features[lastIndex]
-                                        val oldRings = (lastFeature.geometry as Geometry.Polygon).rings
-                                        val outer = if (oldRings.isNotEmpty()) oldRings[0] else emptyList()
-                                        val newOuter = outer.toMutableList().apply { add(loc) }
-                                        val newRings = listOf(newOuter) + oldRings.drop(1) // zachowaj inne pierścienie jeśli są
-                                        val newFeature = lastFeature.copy(geometry = Geometry.Polygon(newRings))
-
-                                        // oblicz pole i obwód na podstawie outer ring (jeśli ≥3 wierzchołków)
-                                        val area = polygonAreaMeters2(newOuter)
-                                        val perimeter = polygonPerimeterMeters(newOuter)
-
-                                        mainVM.currentArea = area
-                                        mainVM.currentPerimeter = perimeter
-
-                                        features[lastIndex] = newFeature
-                                    } else {
-                                        // utwórz nowy Polygon z jednym punktem (kolejne kliknięcia będą dopisywać wierzchołki)
-                                        val newId = mainVM.projectFeaturesMaxId.toString()
-                                        val polygon = Geometry.Polygon(listOf(listOf(loc))) // rings: pierwszy (outer) ring z pojedynczym punktem
-                                        features.add(GeoFeature(id = newId, geometry = polygon))
-                                        mainVM.projectFeaturesMaxId += 1
-
-                                        // przy jednym wierzchołku pole i obwód to 0
-                                        mainVM.currentArea = 0.0
-                                        mainVM.currentPerimeter = 0.0
-                                    }
-
-                                    lifecycleScope.launch {
-                                        saveFeaturesGeoJson(
-                                            context,
-                                            mainVM.currentProjectMeta.value?.id ?: java.util.UUID.randomUUID().toString(),
-                                            mainVM.currentFeatures
-                                        )
-                                    }
-                                }
-
-                                MapMode.LINE -> {
-                                    val loc = mainVM.currentLocation
-
-                                    val features = mainVM.currentFeatures
-                                    val lastIndex = features.size - 1
-
-                                    if (lastIndex >= 0 && features[lastIndex].geometry is Geometry.LineString) {
-                                        // dopisz punkt do istniejącego LineString
-                                        val lastFeature = features[lastIndex]
-                                        val oldCoords = (lastFeature.geometry as Geometry.LineString).coords
-                                        val newCoords = oldCoords.toMutableList().apply { add(loc) }
-                                        val newFeature = lastFeature.copy(geometry = Geometry.LineString(newCoords))
-                                        mainVM.currentLineLength = (features[lastIndex].geometry as Geometry.LineString).lengthMeters()
-
-                                        features[lastIndex] = newFeature
-                                    } else {
-                                        // utwórz nowy LineString z jednym punktem (kolejne kliknięcia będą dopisywać)
-                                        val newId = mainVM.projectFeaturesMaxId.toString()
-                                        val line = Geometry.LineString(listOf(loc))
-                                        features.add(GeoFeature(id = newId, geometry = line))
-                                        mainVM.projectFeaturesMaxId += 1
-                                    }
-
-                                    lifecycleScope.launch {
-                                        saveFeaturesGeoJson(
-                                            context,
-                                            mainVM.currentProjectMeta.value?.id ?: java.util.UUID.randomUUID().toString(),
-                                            mainVM.currentFeatures
-                                        )
-                                    }
-                                }
-                            }
-
-
-                            mainVM.addMarker(mainVM.currentLocation)
+                            Toast.makeText(context,"Point added", Toast.LENGTH_SHORT ).show()
+                            makeMes(mainVM, cameraPositionState, context, lifecycleScope, mainVM.currentLocation)
                         },
                         onLongClick = {
+                            Toast.makeText(context,"Long mes started", Toast.LENGTH_SHORT ).show()
                             startLongMeasurement()
                         },
                         onClearClick = {
                             clearMarkers() },
                         onStopClick = {
                             stopLongMeasurement()
+                            makeMes(mainVM, cameraPositionState, context, lifecycleScope, mainVM.longMeasuredLocation)
                         },
                         cameraPositionState,  mainVM)
 
@@ -790,7 +654,11 @@ class MainActivity : ComponentActivity() {
                                 mainVM.showAddProject = true
                             },
                             onImportProject = {},
-                            onDeleteProject = {},
+                            onDeleteProject = {
+                                project ->
+                                deleteProject(project.id, context)
+                                loadProjects(context)
+                            },
                             onLoadProject = {project ->
                                 mainVM.currentProjectMeta.value = project
                                 mainVM.currentFeatures.clear()
@@ -800,9 +668,6 @@ class MainActivity : ComponentActivity() {
                                         if(!features.isNullOrEmpty()){
                                             mainVM.currentFeatures =  features as MutableList<GeoFeature>
                                         }
-
-
-
                                     }
 
                                 }

@@ -3,13 +3,12 @@ package com.pstryksoft.gpspointer035.screens
 import android.annotation.SuppressLint
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,31 +23,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.maps.android.compose.CameraPositionState
-import com.google.maps.android.compose.GoogleMap
-import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
-import com.google.maps.android.compose.MapProperties
-import com.google.maps.android.compose.MapType
-import com.google.maps.android.compose.Polygon
 import com.pstryksoft.gpspointer035.LongMesDialog
 import com.pstryksoft.gpspointer035.MainViewModel
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.shadow
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.android.gms.maps.CameraUpdateFactory
 import java.util.Locale
 
@@ -57,6 +46,7 @@ import com.pstryksoft.gpspointer035.map.MapWithFeatures
 import com.pstryksoft.gpspointer035.panels.LinePanel
 import com.pstryksoft.gpspointer035.panels.MapMode
 import com.pstryksoft.gpspointer035.panels.PointPanel
+import com.pstryksoft.gpspointer035.panels.PolarPanel
 import com.pstryksoft.gpspointer035.panels.PolygonPanel
 
 
@@ -82,69 +72,13 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
                     modifier = Modifier
                         .fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Bottom
+                    verticalArrangement = Arrangement.Top
                 ) {
                     MapWithFeatures(
                         cameraPositionState = cameraPositionState,
                         features = viewModel.currentFeatures,
                         currentLocation = viewModel.currentLocation
                     )
-
-//                    GoogleMap(
-//                        modifier = Modifier
-//                            .height(350.dp)
-//                            .fillMaxWidth()
-//                            .background(Color.LightGray),
-//                        cameraPositionState = cameraPositionState,
-//                        properties = MapProperties(mapType = MapType.SATELLITE)
-//                    ) {
-//                        Marker(
-//                            state = markerState,
-//                            title = "CurrentLocation",
-//                            snippet = "Your Current location",
-//                            icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_BLUE)
-//                        )
-//
-//                        viewModel.markers.forEach { location ->
-//                            Marker(
-//                                state = MarkerState(position = location),
-//                                title = "New Marker",
-//                                snippet = "Added marker",
-//                                icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED)
-//                            )
-//                        }
-//                        if (viewModel.polygonVisibility) {
-//
-//                            Polygon(
-//                                points = viewModel.markers,
-//                                fillColor = Color(0x3300FF00),
-//                                strokeColor = Color(0xFF00FF00),
-//                                strokeWidth = 5f
-//                            )
-//
-//                        }
-//
-//                    }
-
-
-                    val context = LocalContext.current
-
-                    //                        Button(onClick = {
-//                            if(viewModel.markers.size>=3){
-//                                viewModel.polygonVisibility = !viewModel.polygonVisibility
-//                            }
-//                            else{
-//                                Toast.makeText(context, R.string.smallPrErr, Toast.LENGTH_SHORT).show()
-//                            }},modifier = Modifier.padding(2.dp, 0.dp)
-//                            ) {
-//                            if (viewModel.polygonVisibility){
-//                                Icon(imageVector = Icons.Filled.CheckBox, contentDescription = "")
-//                            }
-//                            else{
-//                                Icon(imageVector = Icons.Filled.CheckBoxOutlineBlank, contentDescription = "")
-//                            }
-//
-//                        }
                     MapControlsPanel(
                         viewModel,
                         viewModel.currentProjectMeta.value?.name ?: "No selected",
@@ -156,7 +90,7 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
                         onLocateClick = {cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(viewModel.currentLocation, 18f))},
                         onAddPoint = {onClick("point")},
                         onHomeClick = {},
-                        onLongClick = {onLongClick})
+                        onLongClick = {onLongClick()})
 
 
 
@@ -233,14 +167,26 @@ fun ModeSelector(
             .shadow(4.dp, RoundedCornerShape(12.dp)),
         shape = RoundedCornerShape(12.dp)
     ) {
-        Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(
+            modifier = Modifier.padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             MapMode.entries.forEach { mode ->
                 FilterChip(
                     selected = mode == currentMode,
                     onClick = { onModeChange(mode) },
-                    label = { Text(text = mode.name.lowercase().replaceFirstChar { it.uppercaseChar() }) },
-                    leadingIcon = { Icon(mode.icon, contentDescription = null) },
-                    modifier = Modifier.padding(end = 6.dp)
+                    label = {
+                        Text(
+                            text = mode.name
+                                .lowercase()
+                                .replaceFirstChar { it.uppercaseChar() }
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(mode.icon, contentDescription = null)
+                    }
                 )
             }
         }
@@ -297,25 +243,35 @@ fun SatelliteCard(
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
     ) {
-        Column(modifier = Modifier.padding(8.dp), horizontalAlignment = Alignment.Start) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.SatelliteAlt, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                Text(text = connectedSatellitesCount.toString(), fontSize = 18.sp)
+
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(8.dp)) {
+            Icon(Icons.Filled.SatelliteAlt, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(18.dp))
+            Text(text = connectedSatellitesCount.toString(), fontSize = 18.sp)
+            Box(
+                modifier = Modifier
+                    .padding(20.dp, 5.dp, 20.dp, 5.dp)
+                    .width(2.dp)
+                    .height(50.dp)
+                    .background(Color(0xFF919191),
+                            RoundedCornerShape(1.dp)
+                        ))
+            Column {
+                Text(text = stringResource(id = R.string.Gnss), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+
+                val fix = connectedSatellitesCount >= 6
+                Text(
+                    text = if (fix) stringResource(id = R.string.Fix) else stringResource(id = R.string.NFix),
+                    fontSize = 18.sp,
+                    color = if (fix) Color(0xFF3dad39) else Color(0xFFFA0000),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
 
-            Text(text = stringResource(id = R.string.Gnss), fontSize = 10.sp, modifier = Modifier.padding(top = 6.dp))
-
-            val fix = connectedSatellitesCount >= 6
-            Text(
-                text = if (fix) stringResource(id = R.string.Fix) else stringResource(id = R.string.NFix),
-                fontSize = 18.sp,
-                color = if (fix) Color(0xFF3dad39) else Color(0xFFFA0000),
-                modifier = Modifier.padding(top = 4.dp)
-            )
-
-//            Text(text = stringResource(id = R.string.area), fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
-//            Text(text = if (polygonVisible) areaKm2 else "0.0000 km²", fontSize = 18.sp)
         }
+
+
+
+
     }
 }
 
@@ -342,7 +298,7 @@ fun MapControlsPanel(
         }
         when(viewModel.currentMode){
             MapMode.POINT -> {
-                PointPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick})
+                PointPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick()})
             }
             MapMode.POLYGON -> {
                 PolygonPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick})
@@ -352,7 +308,7 @@ fun MapControlsPanel(
             }
 
             MapMode.POLAR -> {
-
+                PolarPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick})
             }
         }
 

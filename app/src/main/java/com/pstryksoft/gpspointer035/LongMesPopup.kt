@@ -36,6 +36,7 @@ fun LongMesDialog(    onConfirm:()->Unit,  viewModel: MainViewModel) {
                     Text(text = "Long Measurement")
                     Text(text = "${String.format("%02d",viewModel.timeHour)}:${String.format("%02d",viewModel.timeMinutes)}:${String.format("%02d",viewModel.timeSeconds)}", modifier = Modifier, fontSize = 35.sp, color = Color.LightGray)
                     Text(text = "Estimated accuracy: ${String.format("%2.1f",viewModel.longMesAccuracy)}m")
+                    Text(text = "Measurements: ${viewModel.longMeasurementsCount}")
                     Button(onClick = {
                         onConfirm()
                         viewModel.isLongMesOn = false
