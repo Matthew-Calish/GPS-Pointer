@@ -185,7 +185,7 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     var isAzimuthReady by mutableStateOf(false)
     var isWorldNodeOriented by mutableStateOf(false)
 
-    val measurementPoints = mutableListOf<Pose>()
+    var measurementPoints = mutableListOf<Pose>()
 
     var rotationCorrectionAngle by mutableStateOf<Float?>(null)
 //    var rotationQuaternion by mutableStateOf<Quaternion?>(null)

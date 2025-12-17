@@ -97,6 +97,10 @@ fun AR_Screen(viewModel: MainViewModel){
             color = MaterialTheme.colorScheme.background
         ) {
 
+            LaunchedEffect(Unit) {
+                viewModel.measurementPoints = mutableListOf()
+            }
+
 
             val origin = remember { mutableStateOf(viewModel.currentLocation) }
 //            val origin = remember { mutableStateOf(LatLng(50.019795, 20.007814)) }
@@ -271,7 +275,7 @@ fun AR_Screen(viewModel: MainViewModel){
 
 
                                 val poseLocation = cameraNode.pose?.compose(
-                                    Pose.makeTranslation(0f, -0.5f, 0f)
+                                    Pose.makeTranslation(0f, -0.25f, 0f)
                                 )
 
                                 if (frame.value?.camera?.trackingState == TrackingState.TRACKING) {
