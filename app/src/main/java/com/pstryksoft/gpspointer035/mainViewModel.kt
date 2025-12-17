@@ -153,15 +153,6 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
 
 
 
-
-
-
-
-
-
-
-
-
     var defaultModel by mutableStateOf("models/ball.glb")
     var cylinderModel by mutableStateOf("models/Cylinder.glb")
 
@@ -184,6 +175,7 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     var arSessionIsTracking by mutableStateOf(false)
     var isAzimuthReady by mutableStateOf(false)
     var isWorldNodeOriented by mutableStateOf(false)
+    var showInfoAR by mutableStateOf(false)
 
     var measurementPoints = mutableListOf<Pose>()
 

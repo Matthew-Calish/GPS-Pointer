@@ -3,6 +3,10 @@ package com.pstryksoft.gpspointer035.screens
 import android.content.Context
 import android.util.Log
 import android.view.MotionEvent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.outlined.CompassCalibration
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -103,15 +110,9 @@ fun AR_Screen(viewModel: MainViewModel){
 
 
             val origin = remember { mutableStateOf(viewModel.currentLocation) }
-//            val origin = remember { mutableStateOf(LatLng(50.019795, 20.007814)) }
 
             val engine = rememberEngine()
             val scene = rememberScene(engine)
-
-            var sceneView: ARSceneView
-            // Zamiast ownerView: View
-            val viewAttachmentManager = remember { mutableStateOf<ViewAttachmentManager?>(null) }
-
 
             val modelLoader = rememberModelLoader(engine)
             val materialLoader = rememberMaterialLoader(engine)
@@ -137,34 +138,28 @@ fun AR_Screen(viewModel: MainViewModel){
             }
 
             val worldNode = rememberNode(engine)
+            val compassNode = rememberNode(engine)
+            compassNode.parent = worldNode
 
             worldNode.position = Float3(0f, 0f, 0f)
-
             worldNode.isPositionEditable = true
             worldNode.isRotationEditable = true
             worldNode.isScaleEditable = true
 
-//            LaunchedEffect(ownerView) {
-//                if(ownerView.value != null){
-//                    ViewNode2(
-//                        engine = engine,
-//                        windowManager = nodeManager,
-//                        materialLoader = materialLoader,
-//                        view = ownerView.value!!,
-//                    ).apply {
-//
-//                        worldPosition = Float3(0f,0.5f,0f)
-//                        parent = worldNode
-//                        this.Layout(
-//                            context = context
-//                        )
-//                        isVisible = true
-//
-//                    }
-//                }
-//            }
+            ModelNode(
+                modelInstance = getModelInstance(
+                    modelPath = "models/compass.glb",
+                    modelLoader = modelLoader,
+                    pools = modelPools
+                ),
+                scaleToUnits = 1f
+            ).apply {
 
-
+                rotation = Float3(90f, 180f, 0f)
+                position = Position(0f, -1f, 0f)
+                isEditable = false
+                parent = compassNode
+            }
 
 
             LaunchedEffect(viewModel.arSessionIsTracking) {
@@ -172,15 +167,9 @@ fun AR_Screen(viewModel: MainViewModel){
                 if(viewModel.arSessionIsTracking){
 
                     childNodes += worldNode
-                    viewModel.rotation = Float3(0f, viewModel.meanAzimuth, 0f)
-
-                    Log.d("LatLngDebug", "WorldNode oriented")
-                    Log.d("LatLngDebug", "Correction: ${viewModel.rotation!!}")
-                    Log.d("LatLngDebug", "Rotation before correction "+worldNode.worldRotation.toString())
-
+                    viewModel.rotation = Float3(0f, viewModel.azimuth, 0f)
                     worldNode.rotation = viewModel.rotation!!
 
-                    Log.d("LatLngDebug", "Rotation after correction "+worldNode.worldRotation.toString())
 
                 }
             }
@@ -202,20 +191,19 @@ fun AR_Screen(viewModel: MainViewModel){
                     modelLoader = modelLoader,
                     collisionSystem = collisionSystem,
                     planeRenderer = false,
-                    onViewCreated = {
-                        sceneView = this
-                        ownerView.value = this.rootView
-
-                        viewAttachmentManager.value = ViewAttachmentManager(this.context, this)
-
-                    },
                     onTrackingFailureChanged = {
                         trackingFailureReason.value = it
                     },
                     onSessionUpdated = { session, updatedFrame ->
                         frame.value = updatedFrame
-//                        orientation.value = frame.value?.camera?.displayOrientedPose
-//                        Log.d("Orientation", orientation.value.toString())
+
+                        val cameraPose = frame.value!!.camera.pose
+
+                        compassNode.worldPosition = Position(
+                            cameraPose.tx(),
+                            cameraPose.ty() - 1.0f,
+                            cameraPose.tz()
+                        )
 
                         sessionState.value = session
 
@@ -258,7 +246,9 @@ fun AR_Screen(viewModel: MainViewModel){
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 26.dp, start = 16.dp, end = 16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 26.dp, start = 16.dp, end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ){
@@ -268,10 +258,12 @@ fun AR_Screen(viewModel: MainViewModel){
                     Box(
                         modifier = Modifier
                             .size(70.dp)
-                            .background(color = MaterialTheme.colorScheme.background, shape = CircleShape)
+                            .background(
+                                color = MaterialTheme.colorScheme.background,
+                                shape = CircleShape
+                            )
                             .clip(CircleShape)
                             .clickable {
-
 
 
                                 val poseLocation = cameraNode.pose?.compose(
@@ -298,7 +290,8 @@ fun AR_Screen(viewModel: MainViewModel){
                                 viewModel.measurementPoints.add(poseLocation!!)
 
                                 if (viewModel.measurementPoints.size >= 2) {
-                                    val start = viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
+                                    val start =
+                                        viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
                                     val end = viewModel.measurementPoints.last()
 
                                     childNodes += createMeasurement(
@@ -312,14 +305,13 @@ fun AR_Screen(viewModel: MainViewModel){
                                 }
 
 
-
-
-
                             },
                         contentAlignment = Alignment.Center
                     ){
                         Icon(
-                            modifier = Modifier.fillMaxSize().padding(16.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(16.dp),
                             imageVector = Icons.Filled.LocationOn,
                             tint = Color.LightGray,
                             contentDescription = null)
@@ -332,7 +324,10 @@ fun AR_Screen(viewModel: MainViewModel){
                     Box(
                         modifier = Modifier
                             .size(70.dp)
-                            .background(color = MaterialTheme.colorScheme.background, shape = CircleShape)
+                            .background(
+                                color = MaterialTheme.colorScheme.background,
+                                shape = CircleShape
+                            )
                             .clip(CircleShape)
                             .clickable {
 
@@ -359,7 +354,8 @@ fun AR_Screen(viewModel: MainViewModel){
                                 viewModel.measurementPoints.add(poseInFront!!)
 
                                 if (viewModel.measurementPoints.size >= 2) {
-                                    val start = viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
+                                    val start =
+                                        viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
                                     val end = viewModel.measurementPoints.last()
 
                                     childNodes += createMeasurement(
@@ -376,7 +372,9 @@ fun AR_Screen(viewModel: MainViewModel){
                         contentAlignment = Alignment.Center
                     ){
                         Icon(
-                            modifier = Modifier.fillMaxSize().padding(16.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(16.dp),
                             imageVector = Icons.Filled.Add,
                             tint = Color.LightGray,
                             contentDescription = null)
@@ -388,7 +386,10 @@ fun AR_Screen(viewModel: MainViewModel){
                     Box(
                         modifier = Modifier
                             .size(70.dp)
-                            .background(color = MaterialTheme.colorScheme.background, shape = CircleShape)
+                            .background(
+                                color = MaterialTheme.colorScheme.background,
+                                shape = CircleShape
+                            )
                             .clip(CircleShape)
                             .clickable {
 
@@ -405,12 +406,13 @@ fun AR_Screen(viewModel: MainViewModel){
 
                                     val cube = CubeNode(
                                         engine = engine,
-                                        size = Float3(0.5f,0.5f,0.5f),
+                                        size = Float3(0.5f, 0.5f, 0.5f),
                                         materialInstance =
-                                            when(index){
+                                            when (index) {
                                                 0 -> {
                                                     materialLoader.createColorInstance(Color.Red)
                                                 }
+
                                                 else -> {
                                                     materialLoader.createColorInstance(Color.Green)
                                                 }
@@ -453,7 +455,9 @@ fun AR_Screen(viewModel: MainViewModel){
                         contentAlignment = Alignment.Center
                     ){
                         Icon(
-                            modifier = Modifier.fillMaxSize().padding(16.dp),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(16.dp),
                             imageVector = Icons.Filled.Download,
                             tint = Color.LightGray,
                             contentDescription = null)
@@ -462,63 +466,117 @@ fun AR_Screen(viewModel: MainViewModel){
 
                 }
 
+
+
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.Top,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .padding(top = 20.dp)
-                            .width(160.dp)
-                            .background(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.background),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ){
-                        Text(
+
+                    AnimatedVisibility(
+                        visible = viewModel.showInfoAR,
+                        enter = fadeIn(tween(800)),
+                        exit = fadeOut(tween(800))
+                    ) {
+                        Column(
                             modifier = Modifier
-                                .padding(10.dp),
-                            text = "Azimuth: " + String.format("%.2f", viewModel.azimuth),
-                            fontSize = 17.sp,
-                            color = Color.LightGray)
+                                .padding(top = 20.dp)
+                                .width(160.dp)
+                                .background(
+                                    shape = RoundedCornerShape(20.dp),
+                                    color = MaterialTheme.colorScheme.background
+                                )
+                                .clip(RoundedCornerShape(20.dp))
+                                .clickable {
+
+                                    viewModel.showInfoAR = !viewModel.showInfoAR
+
+                                },
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ){
+                            Text(
+                                modifier = Modifier
+                                    .padding(10.dp),
+                                text = "Azimuth: " + String.format("%.2f", viewModel.azimuth),
+                                fontSize = 17.sp,
+                                color = Color.LightGray
+                            )
+
+                            Text(
+                                modifier = Modifier
+                                    .padding(10.dp),
+                                text = "Camera: " + String.format("%.2f", cameraNode.rotation.y),
+                                fontSize = 17.sp,
+                                color = Color.LightGray
+                            )
+                        }
                     }
                 }
 
-//                Column(
-//                    modifier = Modifier.fillMaxSize(),
-//                    verticalArrangement = Arrangement.Bottom,
-//                    horizontalAlignment = Alignment.CenterHorizontally
-//                ) {
-//                    Row(
-//                        modifier = Modifier
-//                            .padding(bottom = 110.dp)
-//                            .width(120.dp)
-//                            .background(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.background)
-//                            .clip(RoundedCornerShape(20.dp))
-//                            .clickable {
-//
-////                                viewModel.rotationQuaternion = dev.romainguy.kotlin.math.Quaternion.fromAxisAngle(Float3(0f, 1f, 0f), -viewModel.azimuth)
-//                                viewModel.rotation = Float3(0f, viewModel.meanAzimuth, 0f)
-//                                viewModel.isAzimuthReady = true
-//                            },
-//                        verticalAlignment = Alignment.CenterVertically,
-//                        horizontalArrangement = Arrangement.Center
-//                    ){
-//                        Text(
-//                            modifier = Modifier
-//                                .padding(10.dp),
-//                            text = when(viewModel.isWorldNodeOriented){
-//                                true -> {
-//                                    "Zorientowano"
-//                                }
-//                                false -> {
-//                                    "Zorientuj scenę"
-//                                }
-//                            },
-//                            fontSize = 12.sp,
-//                            color = colorResource(R.color.teal_200))
-//                    }
-//                }
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Top,
+                    horizontalAlignment = Alignment.End
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 25.dp, end = 5.dp)
+                            .size(45.dp)
+                            .background(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.background
+                            )
+                            .clip(CircleShape)
+                            .clickable {
+                                viewModel.showInfoAR = !viewModel.showInfoAR
+                            },
+                        contentAlignment = Alignment.Center
+                    ){
+                        Icon(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(7.dp),
+                            imageVector = Icons.Outlined.Info,
+                            tint = Color.LightGray,
+                            contentDescription = null
+
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 10.dp, end = 5.dp)
+                            .size(45.dp)
+                            .background(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.background
+                            )
+                            .clip(CircleShape)
+                            .clickable {
+//                                worldNode.rotation = cameraNode.rotation
+                                viewModel.rotation = Float3(0f, viewModel.azimuth+cameraNode.rotation.y, 0f)
+
+                                Log.d("CompassDebug", "Azimuth: ${viewModel.azimuth}")
+                                Log.d("CompassDebug", "Camera Rotation: ${cameraNode.rotation.y}")
+                                Log.d("CompassDebug", "Rotation: ${viewModel.rotation}")
+
+                                worldNode.rotation = viewModel.rotation!!
+                            },
+                        contentAlignment = Alignment.Center
+                    ){
+                        Icon(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(7.dp),
+                            imageVector = Icons.Outlined.CompassCalibration,
+                            tint = Color.LightGray,
+                            contentDescription = null
+
+                        )
+                    }
+                }
 
             }
         }
