@@ -95,6 +95,8 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     var meanAzimuth by mutableStateOf(0f)
     var lastAzimuths = mutableListOf<Float>()
 
+    var lastCameraQuaternion by mutableStateOf(0f)
+
 
     //migracja na GeoFeatures
 
@@ -176,6 +178,7 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     var isAzimuthReady by mutableStateOf(false)
     var isWorldNodeOriented by mutableStateOf(false)
     var showInfoAR by mutableStateOf(false)
+    var showCalibrationButtons by mutableStateOf(false)
 
     var measurementPoints = mutableListOf<Pose>()
 

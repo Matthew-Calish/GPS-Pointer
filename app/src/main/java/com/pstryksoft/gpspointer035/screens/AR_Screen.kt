@@ -33,13 +33,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -62,8 +65,10 @@ import com.google.ar.core.TrackingState
 
 import com.google.ar.sceneform.rendering.ViewAttachmentManager
 import com.pstryksoft.gpspointer035.MainViewModel
+import com.pstryksoft.gpspointer035.R
 import com.pstryksoft.gpspointer035.database.Geometry
 import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.arcore.isValid
@@ -138,13 +143,14 @@ fun AR_Screen(viewModel: MainViewModel){
             }
 
             val worldNode = rememberNode(engine)
-            val compassNode = rememberNode(engine)
-            compassNode.parent = worldNode
 
             worldNode.position = Float3(0f, 0f, 0f)
             worldNode.isPositionEditable = true
             worldNode.isRotationEditable = true
             worldNode.isScaleEditable = true
+
+            val compassNode = rememberNode(engine)
+            compassNode.parent = worldNode
 
             ModelNode(
                 modelInstance = getModelInstance(
@@ -158,6 +164,7 @@ fun AR_Screen(viewModel: MainViewModel){
                 rotation = Float3(90f, 180f, 0f)
                 position = Position(0f, -1f, 0f)
                 isEditable = false
+//                isVisible = true
                 parent = compassNode
             }
 
@@ -166,10 +173,10 @@ fun AR_Screen(viewModel: MainViewModel){
 
                 if(viewModel.arSessionIsTracking){
 
-                    childNodes += worldNode
-                    viewModel.rotation = Float3(0f, viewModel.azimuth, 0f)
+                    viewModel.rotation = Float3(0f, viewModel.meanAzimuth, 0f)
                     worldNode.rotation = viewModel.rotation!!
 
+                    childNodes += worldNode
 
                 }
             }
@@ -482,7 +489,7 @@ fun AR_Screen(viewModel: MainViewModel){
                         Column(
                             modifier = Modifier
                                 .padding(top = 20.dp)
-                                .width(160.dp)
+                                .width(170.dp)
                                 .background(
                                     shape = RoundedCornerShape(20.dp),
                                     color = MaterialTheme.colorScheme.background
@@ -507,7 +514,7 @@ fun AR_Screen(viewModel: MainViewModel){
                             Text(
                                 modifier = Modifier
                                     .padding(10.dp),
-                                text = "Camera: " + String.format("%.2f", cameraNode.rotation.y),
+                                text = "Cam Quat: " + String.format("%.2f", normalize(extractYawDeg(cameraNode.quaternion))),
                                 fontSize = 17.sp,
                                 color = Color.LightGray
                             )
@@ -515,11 +522,112 @@ fun AR_Screen(viewModel: MainViewModel){
                     }
                 }
 
+
+                //KALIBRACJA
+
+                AnimatedVisibility(
+                    visible = viewModel.showCalibrationButtons,
+                    enter = fadeIn(tween(800)),
+                    exit = fadeOut(tween(800))
+                ) {
+
+                    var isSceneCalibrationVisible by remember { mutableStateOf(true) }
+                    var isCompassCalibrationVisible by remember { mutableStateOf(true) }
+
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Bottom,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+
+                        AnimatedVisibility(
+                            visible = isSceneCalibrationVisible,
+                            enter = fadeIn(tween(800)),
+                            exit = fadeOut(tween(800))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .padding(bottom = 10.dp)
+                                    .width(160.dp)
+                                    .background(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = MaterialTheme.colorScheme.background
+                                    )
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .clickable {
+                                        viewModel.lastCameraQuaternion = normalize(extractYawDeg(cameraNode.quaternion))
+                                        isSceneCalibrationVisible = false
+                                    },
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ){
+                                Text(
+                                    modifier = Modifier
+                                        .padding(10.dp),
+                                    text = "Zorinetuj scenę",
+                                    fontSize = 17.sp,
+                                    color = colorResource(R.color.teal_200)
+                                )
+                            }
+                        }
+
+
+                        AnimatedVisibility(
+                            visible = isCompassCalibrationVisible,
+                            enter = fadeIn(tween(800)),
+                            exit = fadeOut(tween(800))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .padding(bottom = 130.dp)
+                                    .width(160.dp)
+                                    .background(
+                                        shape = RoundedCornerShape(20.dp),
+                                        color = MaterialTheme.colorScheme.background
+                                    )
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .clickable {
+
+                                        Log.d("CompassDebug", "Azimuth: ${viewModel.meanAzimuth}")
+                                        Log.d("CompassDebug", "Camera Rotation: ${cameraNode.rotation.y}")
+                                        Log.d("CompassDebug", "Camera Quaternion: ${Math.toDegrees(cameraNode.quaternion.y.toDouble()).toFloat()}")
+                                        Log.d("CompassDebug", "CameraYaw: ${viewModel.lastCameraQuaternion}")
+
+                                        val rotationY = viewModel.meanAzimuth + viewModel.lastCameraQuaternion
+
+                                        worldNode.rotation = Float3(0f, rotationY, 0f)
+                                        Log.d("CompassDebug", "RotationY: $rotationY")
+                                        Log.d("CompassDebug", "Rotation: ${worldNode.rotation}")
+
+                                        compassNode.isVisible = true
+                                        isCompassCalibrationVisible = false
+                                        viewModel.showCalibrationButtons = false
+
+                                    },
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ){
+                                Text(
+                                    modifier = Modifier
+                                        .padding(10.dp),
+                                    text = "Zorientuj kompas",
+                                    fontSize = 17.sp,
+                                    color = colorResource(R.color.teal_200)
+                                )
+                            }
+                        }
+
+                }
+
+
+                }
+
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.Top,
                     horizontalAlignment = Alignment.End
                 ) {
+
                     Box(
                         modifier = Modifier
                             .padding(top = 25.dp, end = 5.dp)
@@ -555,14 +663,7 @@ fun AR_Screen(viewModel: MainViewModel){
                             )
                             .clip(CircleShape)
                             .clickable {
-//                                worldNode.rotation = cameraNode.rotation
-                                viewModel.rotation = Float3(0f, viewModel.azimuth+cameraNode.rotation.y, 0f)
-
-                                Log.d("CompassDebug", "Azimuth: ${viewModel.azimuth}")
-                                Log.d("CompassDebug", "Camera Rotation: ${cameraNode.rotation.y}")
-                                Log.d("CompassDebug", "Rotation: ${viewModel.rotation}")
-
-                                worldNode.rotation = viewModel.rotation!!
+                                viewModel.showCalibrationButtons = !viewModel.showCalibrationButtons
                             },
                         contentAlignment = Alignment.Center
                     ){
@@ -808,3 +909,16 @@ fun distance(a: Float3, b: Float3): Float =
     sqrt(
         (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)
     )
+
+fun normalize(angle: Float): Float {
+    var a = angle % 360
+    if (a > 180) a -= 360
+    if (a < -180) a += 360
+    return a
+}
+
+fun extractYawDeg(rotation: Quaternion): Float {
+    val siny = 2f * (rotation.w * rotation.y + rotation.x * rotation.z)
+    val cosy = 1f - 2f * (rotation.y * rotation.y + rotation.z * rotation.z)
+    return Math.toDegrees(kotlin.math.atan2(siny, cosy).toDouble()).toFloat()
+}
