@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.shadow
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.LatLng
 import java.util.Locale
 
 import com.pstryksoft.gpspointer035.R
@@ -61,7 +62,15 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
 
     LaunchedEffect(viewModel.currentLocation) {
         markerState.position = viewModel.currentLocation
+
+        if(viewModel.currentLocation != LatLng(0.0, 0.0) && viewModel.onOpenLocationZoom){
+            viewModel.onOpenLocationZoom = false
+            cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(viewModel.currentLocation, 18f))
+        }
+
+
     }
+
     GPSpointer035Theme {
             Surface(
                 modifier = Modifier,
@@ -75,6 +84,7 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
                     verticalArrangement = Arrangement.Top
                 ) {
                     MapWithFeatures(
+                        viewModel = viewModel,
                         cameraPositionState = cameraPositionState,
                         features = viewModel.currentFeatures,
                         currentLocation = viewModel.currentLocation

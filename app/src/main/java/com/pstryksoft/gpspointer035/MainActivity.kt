@@ -1,6 +1,7 @@
 package com.pstryksoft.gpspointer035
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -22,6 +23,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
@@ -38,11 +40,15 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,10 +57,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import dev.romainguy.kotlin.math.Float3
@@ -557,6 +566,7 @@ class MainActivity : ComponentActivity() {
                 )
             )
             LaunchedEffect(selectedTab){
+                enableEdgeToEdge()
                 pagerState.animateScrollToPage(selectedTab)
             }
 
@@ -564,122 +574,133 @@ class MainActivity : ComponentActivity() {
                 selectedTab = pagerState.currentPage
             }
 
-
-            GPSpointer035Theme {
-
-
-                if(mainVM.showAddProject){
-                    AddProjectDialog(
-                        onConfirm = {projectMeta ->
-                            mainVM.projectList.add(projectMeta)
-                            var succes = false
-                            lifecycleScope.launch {
-                                succes = saveProjectMeta(context, projectMeta.id, projectMeta.name, projectMeta.author, projectMeta.description, projectMeta.createdAt, projectMeta.modifiedAt, projectMeta.crs, projectMeta.version)
-                            }
+                Surface(
+                    color = colorResource(R.color.background_dark)
+                ) {
 
 
-                            mainVM.showAddProject = false
-                                    },
-                        onDismiss = {mainVM.showAddProject = false}
-                    )
-                }
-
-
-
-
-
-                Column(modifier = Modifier.fillMaxSize().systemBarsPadding()){
-
-                    TabRow(
-                        selectedTabIndex = selectedTab,
-                        modifier = Modifier
-                            .background(MaterialTheme.colorScheme.background)
-                    ) {
-                        tabItems.forEachIndexed { index, tabItem ->
-                            Tab(
-                                selected = (index == selectedTab),
-                                onClick = { selectedTab = index },
-                                text = {
-                                    Text(
-                                        text = tabItem.title,
-                                        color = Color.LightGray)
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector =if (selectedTab == index){
-                                            tabItem.selectedIcon }
-                                        else{
-                                            tabItem.unselectedIcon
-                                        },
-                                        tint = Color.LightGray,
-                                        contentDescription = tabItem.title)
-                                },
-
-                            )
-                        }
-                    }
-                    when (selectedTab){
-                        0 -> {
-                            when(mainVM.locationIsReadyAR){
-                                true -> {
-
-
-
-                                    AR_Screen(viewModel = mainVM)
-                                }
-                                false -> {}
-                            }
-                        }
-
-                        1 ->HomeScreen(onClick = {
-                            Toast.makeText(context,"Point added", Toast.LENGTH_SHORT ).show()
-                            makeMes(mainVM, cameraPositionState, context, lifecycleScope, mainVM.currentLocation)
-                        },
-                        onLongClick = {
-                            Toast.makeText(context,"Long mes started", Toast.LENGTH_SHORT ).show()
-                            startLongMeasurement()
-                        },
-                        onClearClick = {
-                            clearMarkers() },
-                        onStopClick = {
-                            stopLongMeasurement()
-                            makeMes(mainVM, cameraPositionState, context, lifecycleScope, mainVM.longMeasuredLocation)
-                        },
-                        cameraPositionState,  mainVM)
-
-
-
-                        2-> DataScreen(
-                            projects = mainVM.projectList,
-                            onAddProject = {
-                                mainVM.showAddProject = true
-                            },
-                            onImportProject = {},
-                            onDeleteProject = {
-                                project ->
-                                deleteProject(project.id, context)
-                                loadProjects(context)
-                            },
-                            onLoadProject = {project ->
-                                mainVM.currentProjectMeta.value = project
-                                mainVM.currentFeatures.clear()
+                    if(mainVM.showAddProject){
+                        AddProjectDialog(
+                            onConfirm = {projectMeta ->
+                                mainVM.projectList.add(projectMeta)
+                                var succes = false
                                 lifecycleScope.launch {
-                                    if (mainVM.currentProjectMeta.value != null){
-                                        val features = loadFeaturesGeoJson(context, mainVM.currentProjectMeta.value!!.id )
-                                        if(!features.isNullOrEmpty()){
-                                            mainVM.currentFeatures =  features as MutableList<GeoFeature>
+                                    succes = saveProjectMeta(context, projectMeta.id, projectMeta.name, projectMeta.author, projectMeta.description, projectMeta.createdAt, projectMeta.modifiedAt, projectMeta.crs, projectMeta.version)
+                                }
+
+
+                                mainVM.showAddProject = false
+                            },
+                            onDismiss = {mainVM.showAddProject = false}
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                    )
+                    {
+
+                        TabRow(
+                            selectedTabIndex = selectedTab,
+                            modifier = Modifier,
+                            containerColor = colorResource(R.color.background_light),
+                            indicator = { tabPositions ->
+                                TabRowDefaults.Indicator(
+                                    modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                                    color = Color.LightGray
+                                )
+                            }
+                        ) {
+                            tabItems.forEachIndexed { index, tabItem ->
+                                Tab(
+                                    selected = (index == selectedTab),
+                                    onClick = { selectedTab = index },
+                                    text = {
+                                        Text(
+                                            text = tabItem.title,
+                                            color = Color.LightGray
+                                        )
+                                    },
+                                    icon = {
+                                        Icon(
+                                            imageVector =if (selectedTab == index){
+                                                tabItem.selectedIcon }
+                                            else{
+                                                tabItem.unselectedIcon
+                                            },
+                                            tint = Color.LightGray,
+                                            contentDescription = tabItem.title)
+                                    },
+
+                                    )
+                            }
+                        }
+                        when (selectedTab){
+                            0 -> {
+                                when(mainVM.locationIsReadyAR){
+                                    true -> {
+
+                                        AR_Screen(viewModel = mainVM)
+                                    }
+                                    false -> {}
+                                }
+
+                            }
+
+                            1 ->
+                                HomeScreen(onClick = {
+                                Toast.makeText(context,"Point added", Toast.LENGTH_SHORT ).show()
+                                makeMes(mainVM, cameraPositionState, context, lifecycleScope, mainVM.currentLocation)
+                                },
+                                onLongClick = {
+                                    Toast.makeText(context,"Long mes started", Toast.LENGTH_SHORT ).show()
+                                    startLongMeasurement()
+                                },
+                                onClearClick = {
+                                    clearMarkers() },
+                                onStopClick = {
+                                    stopLongMeasurement()
+                                    makeMes(mainVM, cameraPositionState, context, lifecycleScope, mainVM.longMeasuredLocation)
+                                },
+                                cameraPositionState,  mainVM)
+
+
+
+                            2-> DataScreen(
+                                projects = mainVM.projectList,
+                                onAddProject = {
+                                    mainVM.showAddProject = true
+                                },
+                                onImportProject = {},
+                                onDeleteProject = {
+                                        project ->
+                                    deleteProject(project.id, context)
+                                    loadProjects(context)
+                                },
+                                onLoadProject = {project ->
+                                    mainVM.currentProjectMeta.value = project
+                                    mainVM.currentFeatures.clear()
+                                    lifecycleScope.launch {
+                                        if (mainVM.currentProjectMeta.value != null){
+                                            val features = loadFeaturesGeoJson(context, mainVM.currentProjectMeta.value!!.id )
+                                            if(!features.isNullOrEmpty()){
+                                                mainVM.currentFeatures =  features as MutableList<GeoFeature>
+                                            }
                                         }
+
                                     }
 
                                 }
-
-                            }
-                        )
+                            )
 
 
+                        }
                     }
+
                 }
-            }
+
         }
     }
 }

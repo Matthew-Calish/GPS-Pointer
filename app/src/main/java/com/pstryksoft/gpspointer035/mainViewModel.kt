@@ -66,6 +66,7 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     var longMesAccuracy by mutableFloatStateOf(0f)
     var longMeasurementsCount by mutableIntStateOf(0)
 
+    var onOpenLocationZoom by mutableStateOf(true)
     var longMeasuredLocation by mutableStateOf(LatLng(0.toDouble(), 0.toDouble()))
 
 
