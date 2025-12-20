@@ -343,7 +343,7 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
 
             val loc = locationResult.lastLocation ?: return
 
-            if (loc.accuracy < 20f) {
+            if (loc.accuracy < 40f) {
                 locationIsReadyAR = true
             }
 

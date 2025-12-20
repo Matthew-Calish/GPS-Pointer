@@ -100,36 +100,26 @@ import kotlin.math.sqrt
 @Composable
 fun AR_Screen(viewModel: MainViewModel){
 
-    val ownerView = remember { mutableStateOf<View?>(null) }
-
     val context = LocalContext.current
 
     val originLocation by remember { mutableStateOf(viewModel.currentLocation) }
 
     val engine = rememberEngine()
     val scene = rememberScene(engine)
+    val view = rememberView(engine)
+    val frame = remember { mutableStateOf<Frame?>(null) }
+    val sessionState = remember { mutableStateOf<Session?>(null) }
 
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val modelPools = remember {
-        mutableMapOf<String, MutableList<ModelInstance>>()
-    }
+    val modelPools = remember { mutableMapOf<String, MutableList<ModelInstance>>() }
+
+    val collisionSystem = rememberCollisionSystem(view)
+    val trackingFailureReason = remember { mutableStateOf<TrackingFailureReason?>(null) }
+
 
     val cameraNode = rememberARCameraNode(engine)
     val childNodes = rememberNodes()
-
-    val view = rememberView(engine)
-    val collisionSystem = rememberCollisionSystem(view)
-
-    val sessionState = remember { mutableStateOf<Session?>(null) }
-
-    val trackingFailureReason = remember {
-        mutableStateOf<TrackingFailureReason?>(null)
-    }
-
-    val frame = remember {
-        mutableStateOf<Frame?>(null)
-    }
 
     val worldNode = rememberNode(engine)
     worldNode.position = Float3(0f, 0f, 0f)
@@ -381,8 +371,8 @@ fun AddPointAtLocationButton(
                 viewModel.measurementPoints.add(poseLocation!!)
 
                 if (viewModel.measurementPoints.size >= 2) {
-                    val start =
-                        viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
+
+                    val start = viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
                     val end = viewModel.measurementPoints.last()
 
                     childNodes += createMeasurementNodes(
@@ -458,8 +448,7 @@ fun AddPointInFrontButton(
                 viewModel.measurementPoints.add(poseInFront!!)
 
                 if (viewModel.measurementPoints.size >= 2) {
-                    val start =
-                        viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
+                    val start = viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
                     val end = viewModel.measurementPoints.last()
 
                     childNodes += createMeasurementNodes(
@@ -470,6 +459,7 @@ fun AddPointInFrontButton(
                         start = start,
                         end = end
                     )
+
                 }
 
             },
@@ -494,7 +484,7 @@ fun LoadPointsButton(
     modelLoader: ModelLoader,
     modelPools: MutableMap<String, MutableList<ModelInstance>>,
     originLocation: LatLng,
-    worldNode: Node,
+    worldNode: Node
 ){
     Box(
         modifier = Modifier
@@ -543,25 +533,49 @@ fun LoadPointsButton(
                 Log.d("LatLngDebug", "Features: ${viewModel.currentFeatures}")
                 viewModel.currentFeatures.forEachIndexed { index, feature ->
 
-                    val geometry = feature.geometry as Geometry.Point
-                    Log.d("LatLngDebug", "Point: ${geometry.coord}")
+                    when(feature.geometry){
 
-                    val pose = latLngToPose(originLocation, geometry.coord)
+                        is Geometry.Point ->{
 
-                    val anchor = sessionState.value?.createAnchor(pose)
+                            val pose = latLngToPose(originLocation, feature.geometry.coord)
 
-                    anchor?.let {
-                        val node = createAnchorNode(
-                            viewModel = viewModel,
-                            engine = engine,
-                            modelLoader = modelLoader,
-                            modelPools = modelPools,
-                            materialLoader = materialLoader,
-                            anchor = it
-                        )
-//                                        childNodes += node
-                        worldNode.addChildNode(node)
+                            val anchor = sessionState.value?.createAnchor(pose)
+
+                            anchor?.let {
+                                val node = createAnchorNode(
+                                    viewModel = viewModel,
+                                    engine = engine,
+                                    modelLoader = modelLoader,
+                                    modelPools = modelPools,
+                                    materialLoader = materialLoader,
+                                    anchor = it
+                                )
+
+                                worldNode.addChildNode(node)
+                            }
+                        }
+
+                        is Geometry.LineString ->{
+
+                            worldNode.addChildNode(
+
+                                createMeasurementNodes(
+                                    viewModel = viewModel,
+                                    engine = engine,
+                                    modelPools = modelPools,
+                                    modelLoader = modelLoader,
+                                    start = latLngToPose(originLocation, feature.geometry.coords.first()),
+                                    end = latLngToPose(originLocation, feature.geometry.coords.last())
+                                )
+                            )
+
+                        }
+
+                        is Geometry.Polygon ->{
+
+                        }
                     }
+
                 }
 
             },
@@ -573,7 +587,8 @@ fun LoadPointsButton(
                 .padding(16.dp),
             imageVector = Icons.Filled.Download,
             tint = Color.LightGray,
-            contentDescription = null)
+            contentDescription = null
+        )
     }
 }
 
