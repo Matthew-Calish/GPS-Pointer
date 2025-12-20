@@ -1,20 +1,34 @@
 package com.pstryksoft.gpspointer035.ar
 
 import android.util.Log
+import androidx.compose.runtime.MutableState
 import androidx.compose.ui.graphics.Color
+import com.google.android.filament.Box
+import com.google.android.filament.Colors
 import com.google.android.filament.Engine
+import com.google.android.filament.IndexBuffer
+import com.google.android.filament.RenderableManager
+import com.google.android.filament.VertexBuffer
+import com.google.android.gms.maps.model.LatLng
 import com.google.ar.core.Anchor
+import com.google.ar.core.Mesh
 import com.google.ar.core.Pose
+import com.google.ar.core.Session
 import com.pstryksoft.gpspointer035.MainViewModel
 import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.ar.node.AnchorNode
+import io.github.sceneview.geometries.Plane
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.node.CubeNode
+import io.github.sceneview.node.MeshNode
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
+import io.github.sceneview.node.PlaneNode
+import java.nio.FloatBuffer
+import java.nio.ShortBuffer
 import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.sqrt
@@ -62,7 +76,35 @@ fun createAnchorNode(
     return anchorNode
 }
 
-fun createMeasurementNodes(
+fun createPointNode(
+    viewModel: MainViewModel,
+    engine: Engine,
+    sessionState: MutableState<Session?>,
+    modelLoader: ModelLoader,
+    materialLoader: MaterialLoader,
+    modelPools: MutableMap<String, MutableList<ModelInstance>>,
+    originLocation: LatLng,
+    point: LatLng
+): Node {
+
+    val pose = latLngToPose(originLocation, point)
+
+    val anchor = sessionState.value?.createAnchor(pose)
+
+    val node = createAnchorNode(
+        viewModel = viewModel,
+        engine = engine,
+        modelLoader = modelLoader,
+        modelPools = modelPools,
+        materialLoader = materialLoader,
+        anchor = anchor!!
+    )
+
+    return node
+
+}
+
+fun createLineMeasurementNodes(
     viewModel: MainViewModel,
     engine: Engine,
     modelPools: MutableMap<String, MutableList<ModelInstance>>,
@@ -114,6 +156,98 @@ fun createMeasurementNodes(
     )
 
     return node
+}
+
+fun createPolygonMeasurementNodes(
+    viewModel: MainViewModel,
+    engine: Engine,
+    modelPools: MutableMap<String, MutableList<ModelInstance>>,
+    modelLoader: ModelLoader,
+    materialLoader: MaterialLoader,
+    originLocation: LatLng,
+    points: List<LatLng>
+): Node {
+
+    val polygonNode = Node(engine)
+    val poses = mutableListOf<Pose>()
+
+    points.forEach{ point ->
+        poses.add(latLngToPose(originLocation, point))
+    }
+
+    val vertices = FloatArray(poses.size * 3)
+    poses.forEachIndexed { i, p ->
+        vertices[i * 3] = p.tx()
+        vertices[i * 3 + 1] = p.ty()
+        vertices[i * 3 + 2] = p.tz()
+    }
+
+    val indices = ShortArray((poses.size - 2) * 3)
+    var idx = 0
+    for (i in 1 until poses.size - 1) {
+        indices[idx++] = 0
+        indices[idx++] = i.toShort()
+        indices[idx++] = (i + 1).toShort()
+    }
+
+    val vertexBuffer = VertexBuffer.Builder()
+        .bufferCount(1)
+        .vertexCount(points.size)
+        .attribute(
+            VertexBuffer.VertexAttribute.POSITION,
+            0,
+            VertexBuffer.AttributeType.FLOAT3,
+            0,
+            12
+        )
+        .build(engine)
+
+    vertexBuffer.setBufferAt(engine, 0, FloatBuffer.wrap(vertices))
+
+    val indexBuffer = IndexBuffer.Builder()
+        .indexCount(indices.size)
+        .bufferType(IndexBuffer.Builder.IndexType.USHORT)
+        .build(engine)
+
+    indexBuffer.setBuffer(engine, ShortBuffer.wrap(indices))
+
+
+    val minX = poses.minOf { it.tx() }
+    val minY = poses.minOf { it.ty() }
+    val minZ = poses.minOf { it.tz() }
+
+    val maxX = poses.maxOf { it.tx() }
+    val maxY = poses.maxOf { it.ty() }
+    val maxZ = poses.maxOf { it.tz() }
+
+    val center = floatArrayOf(
+        (minX + maxX) / 2f,
+        (minY + maxY) / 2f,
+        (minZ + maxZ) / 2f
+    )
+
+    val halfExtent = floatArrayOf(
+        (maxX - minX) / 2f,
+        (maxY - minY) / 2f,
+        (maxZ - minZ) / 2f
+    )
+
+    val boundingBox = Box(center, halfExtent)
+
+
+    MeshNode(
+        engine = engine,
+        primitiveType = RenderableManager.PrimitiveType.TRIANGLES,
+        vertexBuffer = vertexBuffer,
+        indexBuffer = indexBuffer,
+        boundingBox = boundingBox,
+        materialInstance = materialLoader.createColorInstance(Color.Red),
+    ).apply {
+        parent = polygonNode
+    }
+
+    return polygonNode
+
 }
 
 fun createLineNode(

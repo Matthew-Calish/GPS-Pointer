@@ -2,7 +2,6 @@ package com.pstryksoft.gpspointer035.screens
 
 import android.util.Log
 import android.view.MotionEvent
-import android.view.View
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -49,12 +48,10 @@ import androidx.compose.ui.unit.sp
 import io.github.sceneview.ar.ARScene
 import io.github.sceneview.math.Position
 import io.github.sceneview.model.ModelInstance
-import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 
 import com.google.android.filament.Engine
 import com.google.android.gms.maps.model.LatLng
-import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.Pose
@@ -66,22 +63,18 @@ import com.pstryksoft.gpspointer035.MainViewModel
 import com.pstryksoft.gpspointer035.R
 import com.pstryksoft.gpspointer035.ar.createAnchorNode
 import com.pstryksoft.gpspointer035.ar.createCompassNode
-import com.pstryksoft.gpspointer035.ar.createMeasurementNodes
+import com.pstryksoft.gpspointer035.ar.createLineMeasurementNodes
+import com.pstryksoft.gpspointer035.ar.createPointNode
+import com.pstryksoft.gpspointer035.ar.createPolygonMeasurementNodes
 import com.pstryksoft.gpspointer035.ar.extractYawDeg
-import com.pstryksoft.gpspointer035.ar.getModelInstance
 import com.pstryksoft.gpspointer035.ar.latLngToPose
 import com.pstryksoft.gpspointer035.ar.normalize
 import com.pstryksoft.gpspointer035.database.Geometry
 import dev.romainguy.kotlin.math.Float3
-import dev.romainguy.kotlin.math.Quaternion
-import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.ar.arcore.isValid
 import io.github.sceneview.ar.node.ARCameraNode
-import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
-import io.github.sceneview.node.CubeNode
 
 import io.github.sceneview.rememberCollisionSystem
 import io.github.sceneview.rememberEngine
@@ -92,9 +85,6 @@ import io.github.sceneview.rememberNodes
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
-
-import kotlin.math.cos
-import kotlin.math.sqrt
 
 
 @Composable
@@ -375,7 +365,7 @@ fun AddPointAtLocationButton(
                     val start = viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
                     val end = viewModel.measurementPoints.last()
 
-                    childNodes += createMeasurementNodes(
+                    childNodes += createLineMeasurementNodes(
                         viewModel = viewModel,
                         engine = engine,
                         modelPools = modelPools,
@@ -451,7 +441,7 @@ fun AddPointInFrontButton(
                     val start = viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
                     val end = viewModel.measurementPoints.last()
 
-                    childNodes += createMeasurementNodes(
+                    childNodes += createLineMeasurementNodes(
                         viewModel = viewModel,
                         engine = engine,
                         modelPools = modelPools,
@@ -496,70 +486,34 @@ fun LoadPointsButton(
             .clip(CircleShape)
             .clickable {
 
-                val offset = 4f
-
-                val directions = listOf(
-                    Position(0f, 0f, -offset),
-                    Position(0f, 0f, offset),
-                    Position(offset, 0f, 0f),
-                    Position(-offset, 0f, 0f)
-                )
-
-                directions.forEachIndexed { index, pose ->
-
-                    val cube = CubeNode(
-                        engine = engine,
-                        size = Float3(0.5f, 0.5f, 0.5f),
-                        materialInstance =
-                            when (index) {
-                                0 -> {
-                                    materialLoader.createColorInstance(Color.Red)
-                                }
-
-                                else -> {
-                                    materialLoader.createColorInstance(Color.Green)
-                                }
-                            }
-
-                    ).apply {
-                        parent = worldNode
-                        position = pose
-
-                    }
-
-                    worldNode.addChildNode(cube)
-                }
-
                 Log.d("LatLngDebug", "Features: ${viewModel.currentFeatures}")
-                viewModel.currentFeatures.forEachIndexed { index, feature ->
+
+                viewModel.currentFeatures.forEach { feature ->
 
                     when(feature.geometry){
 
                         is Geometry.Point ->{
 
-                            val pose = latLngToPose(originLocation, feature.geometry.coord)
+                            worldNode.addChildNode(
 
-                            val anchor = sessionState.value?.createAnchor(pose)
-
-                            anchor?.let {
-                                val node = createAnchorNode(
+                                createPointNode(
                                     viewModel = viewModel,
                                     engine = engine,
+                                    sessionState = sessionState,
                                     modelLoader = modelLoader,
-                                    modelPools = modelPools,
                                     materialLoader = materialLoader,
-                                    anchor = it
+                                    modelPools = modelPools,
+                                    originLocation = originLocation,
+                                    point = feature.geometry.coord
                                 )
-
-                                worldNode.addChildNode(node)
-                            }
+                            )
                         }
 
                         is Geometry.LineString ->{
 
                             worldNode.addChildNode(
 
-                                createMeasurementNodes(
+                                createLineMeasurementNodes(
                                     viewModel = viewModel,
                                     engine = engine,
                                     modelPools = modelPools,
@@ -573,11 +527,59 @@ fun LoadPointsButton(
 
                         is Geometry.Polygon ->{
 
+                            feature.geometry.rings.first().forEachIndexed{ id, point ->
+
+                                worldNode.addChildNode(
+
+                                    createPointNode(
+                                        viewModel = viewModel,
+                                        engine = engine,
+                                        sessionState = sessionState,
+                                        modelLoader = modelLoader,
+                                        materialLoader = materialLoader,
+                                        modelPools = modelPools,
+                                        originLocation = originLocation,
+                                        point = point
+                                    )
+                                )
+
+                                worldNode.addChildNode(
+
+                                    createLineMeasurementNodes(
+                                        viewModel = viewModel,
+                                        engine = engine,
+                                        modelPools = modelPools,
+                                        modelLoader = modelLoader,
+                                        start = latLngToPose(originLocation, point),
+                                        end = when(id != feature.geometry.rings.first().lastIndex){
+                                            true -> {
+                                                latLngToPose(originLocation, feature.geometry.rings.first()[id+1])
+                                            }
+                                            false -> {
+                                                latLngToPose(originLocation, feature.geometry.rings.first().first())
+                                            }
+
+                                        }
+                                    )
+                                )
+                            }
+
+                            worldNode.addChildNode(
+
+                                createPolygonMeasurementNodes(
+                                    viewModel = viewModel,
+                                    engine = engine,
+                                    modelPools = modelPools,
+                                    modelLoader = modelLoader,
+                                    materialLoader = materialLoader,
+                                    originLocation = originLocation,
+                                    points = feature.geometry.rings.first()
+                                )
+                            )
+
                         }
                     }
-
                 }
-
             },
         contentAlignment = Alignment.Center
     ){
