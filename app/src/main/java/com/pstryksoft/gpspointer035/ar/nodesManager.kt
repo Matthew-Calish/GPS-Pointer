@@ -44,6 +44,7 @@ fun createAnchorNode(
 ): AnchorNode {
 
     val anchorNode = AnchorNode(engine = engine, anchor = anchor)
+
     val modelNode = ModelNode(
         modelInstance = getModelInstance(
             modelPath = viewModel.defaultModel,
@@ -51,27 +52,9 @@ fun createAnchorNode(
             pools = modelPools
         ),
         scaleToUnits = 0.3f,
-    ).apply {
-        isEditable = true
-    }
+    )
 
-    val boundingBox = CubeNode(
-        engine = engine,
-        size = modelNode.extents,
-        center = modelNode.center,
-        materialInstance = materialLoader.createColorInstance(
-            color = Color.White,
-            roughness = 1.0f,     // MAT
-            reflectance = 0.0f    // zero odbić
-        )
-
-    ).apply {
-        isVisible = false
-    }
-
-    modelNode.addChildNode(boundingBox)
     anchorNode.addChildNode(modelNode)
-
 
     return anchorNode
 }
@@ -150,7 +133,7 @@ fun createLineMeasurementNodes(
     createTextNode(
         viewModel = viewModel,
         parentNode = node,
-        distance = distance,
+        value = distance,
         modelLoader = modelLoader,
         modelPools = modelPools
     )
@@ -161,19 +144,13 @@ fun createLineMeasurementNodes(
 fun createPolygonMeasurementNodes(
     viewModel: MainViewModel,
     engine: Engine,
-    modelPools: MutableMap<String, MutableList<ModelInstance>>,
-    modelLoader: ModelLoader,
     materialLoader: MaterialLoader,
-    originLocation: LatLng,
-    points: List<LatLng>
+    modelLoader: ModelLoader,
+    modelPools: MutableMap<String, MutableList<ModelInstance>>,
+    poses: MutableList<Pose>
 ): Node {
 
-    val polygonNode = Node(engine)
-    val poses = mutableListOf<Pose>()
 
-    points.forEach{ point ->
-        poses.add(latLngToPose(originLocation, point))
-    }
 
     val vertices = FloatArray(poses.size * 3)
     poses.forEachIndexed { i, p ->
@@ -192,7 +169,7 @@ fun createPolygonMeasurementNodes(
 
     val vertexBuffer = VertexBuffer.Builder()
         .bufferCount(1)
-        .vertexCount(points.size)
+        .vertexCount(poses.size)
         .attribute(
             VertexBuffer.VertexAttribute.POSITION,
             0,
@@ -226,6 +203,8 @@ fun createPolygonMeasurementNodes(
         (minZ + maxZ) / 2f
     )
 
+    val area = calculatePolygonArea(poses)
+
     val halfExtent = floatArrayOf(
         (maxX - minX) / 2f,
         (maxY - minY) / 2f,
@@ -233,6 +212,12 @@ fun createPolygonMeasurementNodes(
     )
 
     val boundingBox = Box(center, halfExtent)
+
+    val polygonNode = Node(engine)
+
+    val textNode = Node(engine)
+    textNode.parent = polygonNode
+    textNode.position = Float3(center[0], center[1] + 0.1f, center[2])
 
 
     MeshNode(
@@ -244,7 +229,16 @@ fun createPolygonMeasurementNodes(
         materialInstance = materialLoader.createColorInstance(Color.Red),
     ).apply {
         parent = polygonNode
+
     }
+
+    createTextNode(
+        viewModel = viewModel,
+        parentNode = textNode,
+        value = area,
+        modelLoader = modelLoader,
+        modelPools = modelPools
+    )
 
     return polygonNode
 
@@ -285,14 +279,13 @@ fun createLineNode(
 fun createTextNode(
     viewModel: MainViewModel,
     parentNode: Node,
-    distance: Float,
+    value: Float,
     modelLoader: ModelLoader,
     modelPools: MutableMap<String, MutableList<ModelInstance>>,
 
     ){
 
-
-    val text = String.format(Locale.US, "%.2f m", distance)
+    val text = String.format(Locale.US, "%.2f m", value)
 
     val totalWidth = text.sumOf {
         (viewModel.charWidths[it] ?: 0.05f).toDouble()
@@ -302,6 +295,7 @@ fun createTextNode(
 
 
     text.forEach { char ->
+
         val modelPath = modelForChar(char) ?: run {
             cursorZ += viewModel.charWidths[char] ?: 0.03f
             return@forEach
@@ -316,7 +310,7 @@ fun createTextNode(
         ).apply {
             position = Float3(0f, 0.05f, cursorZ)
             rotation = Float3(0f, -90f, 0f)
-            scale = Float3(0.07f)
+            scale = Float3(0.075f)
             parent = parentNode
         }
 

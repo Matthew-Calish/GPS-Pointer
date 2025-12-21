@@ -181,7 +181,8 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     var showInfoAR by mutableStateOf(false)
     var showCalibrationButtons by mutableStateOf(false)
 
-    var measurementPoints = mutableListOf<Pose>()
+    var measurementPoints = mutableListOf<MutableList<Pose>>(mutableListOf())
+    var measurementsNumber by mutableIntStateOf(0)
 
     var rotationCorrectionAngle by mutableStateOf<Float?>(null)
 //    var rotationQuaternion by mutableStateOf<Quaternion?>(null)

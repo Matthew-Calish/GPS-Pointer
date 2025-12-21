@@ -5,6 +5,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.ar.core.Pose
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
+import io.github.sceneview.ar.arcore.position
 import kotlin.math.cos
 import kotlin.math.sqrt
 
@@ -26,6 +27,23 @@ fun latLngToPose(origin: LatLng, target: LatLng): Pose {
 
 }
 
+fun arePosesSimilar(
+    a: Pose,
+    b: Pose,
+    posThreshold: Float = 0.17f
+): Boolean {
+
+    val distance = distance(a.position, b.position)
+
+    if (distance > posThreshold){
+
+        return false
+
+    }
+
+    return true
+}
+
 fun distance(a: Float3, b: Float3): Float =
     sqrt(
         (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)
@@ -42,4 +60,46 @@ fun extractYawDeg(rotation: Quaternion): Float {
     val siny = 2f * (rotation.w * rotation.y + rotation.x * rotation.z)
     val cosy = 1f - 2f * (rotation.y * rotation.y + rotation.z * rotation.z)
     return Math.toDegrees(kotlin.math.atan2(siny, cosy).toDouble()).toFloat()
+}
+
+fun calculatePolygonArea(poses: List<Pose>): Float {
+    if (poses.size < 3) return 0f
+
+    var area = 0f
+    val origin = poses[0]
+
+    for (i in 1 until poses.size - 1) {
+        val a = origin
+        val b = poses[i]
+        val c = poses[i + 1]
+
+        val ab = floatArrayOf(
+            b.tx() - a.tx(),
+            b.ty() - a.ty(),
+            b.tz() - a.tz()
+        )
+
+        val ac = floatArrayOf(
+            c.tx() - a.tx(),
+            c.ty() - a.ty(),
+            c.tz() - a.tz()
+        )
+
+        // iloczyn wektorowy AB x AC
+        val cross = floatArrayOf(
+            ab[1] * ac[2] - ab[2] * ac[1],
+            ab[2] * ac[0] - ab[0] * ac[2],
+            ab[0] * ac[1] - ab[1] * ac[0]
+        )
+
+        val crossLength = kotlin.math.sqrt(
+            cross[0] * cross[0] +
+                    cross[1] * cross[1] +
+                    cross[2] * cross[2]
+        )
+
+        area += crossLength * 0.5f
+    }
+
+    return area
 }

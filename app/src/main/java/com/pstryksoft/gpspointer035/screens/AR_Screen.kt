@@ -61,6 +61,7 @@ import com.google.ar.core.TrackingState
 
 import com.pstryksoft.gpspointer035.MainViewModel
 import com.pstryksoft.gpspointer035.R
+import com.pstryksoft.gpspointer035.ar.arePosesSimilar
 import com.pstryksoft.gpspointer035.ar.createAnchorNode
 import com.pstryksoft.gpspointer035.ar.createCompassNode
 import com.pstryksoft.gpspointer035.ar.createLineMeasurementNodes
@@ -124,7 +125,8 @@ fun AR_Screen(viewModel: MainViewModel){
 
 
     LaunchedEffect(Unit) {
-        viewModel.measurementPoints = mutableListOf()
+        viewModel.measurementPoints = mutableListOf(mutableListOf())
+        viewModel.measurementsNumber = 0
     }
 
     LaunchedEffect(viewModel.arSessionIsTracking) {
@@ -273,7 +275,7 @@ fun MainButtonsRow(
         horizontalArrangement = Arrangement.SpaceEvenly
     ){
 
-        AddPointAtLocationButton(
+        AddPointButton(
             viewModel = viewModel,
             engine = engine,
             sessionState = sessionState,
@@ -282,10 +284,11 @@ fun MainButtonsRow(
             materialLoader = materialLoader,
             modelPools = modelPools,
             cameraNode = cameraNode,
-            childNodes = childNodes
+            childNodes = childNodes,
+            type = "location"
         )
 
-        AddPointInFrontButton(
+        AddPointButton(
             viewModel = viewModel,
             engine = engine,
             sessionState = sessionState,
@@ -294,7 +297,8 @@ fun MainButtonsRow(
             materialLoader = materialLoader,
             modelPools = modelPools,
             cameraNode = cameraNode,
-            childNodes = childNodes
+            childNodes = childNodes,
+            type = "inFront"
         )
 
 
@@ -313,7 +317,7 @@ fun MainButtonsRow(
 }
 
 @Composable
-fun AddPointAtLocationButton(
+fun AddPointButton(
     viewModel: MainViewModel,
     engine: Engine,
     sessionState: MutableState<Session?>,
@@ -322,86 +326,8 @@ fun AddPointAtLocationButton(
     materialLoader: MaterialLoader,
     modelPools: MutableMap<String, MutableList<ModelInstance>>,
     cameraNode: ARCameraNode,
-    childNodes: SnapshotStateList<Node>
-
-){
-
-    Box(
-        modifier = Modifier
-            .size(70.dp)
-            .background(
-                color = colorResource(R.color.background_light),
-                shape = CircleShape
-            )
-            .clip(CircleShape)
-            .clickable {
-
-
-                val poseLocation = cameraNode.pose?.compose(
-                    Pose.makeTranslation(0f, -0.25f, 0f)
-                )
-
-                if (frame.value?.camera?.trackingState == TrackingState.TRACKING) {
-
-                    val anchor = sessionState.value?.createAnchor(poseLocation)
-
-                    anchor?.let {
-                        val node = createAnchorNode(
-                            viewModel = viewModel,
-                            engine = engine,
-                            modelLoader = modelLoader,
-                            modelPools = modelPools,
-                            materialLoader = materialLoader,
-                            anchor = it
-                        )
-                        childNodes += node
-                    }
-                }
-
-                viewModel.measurementPoints.add(poseLocation!!)
-
-                if (viewModel.measurementPoints.size >= 2) {
-
-                    val start = viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
-                    val end = viewModel.measurementPoints.last()
-
-                    childNodes += createLineMeasurementNodes(
-                        viewModel = viewModel,
-                        engine = engine,
-                        modelPools = modelPools,
-                        modelLoader = modelLoader,
-                        start = start,
-                        end = end
-                    )
-                }
-
-
-            },
-        contentAlignment = Alignment.Center
-    ){
-        Icon(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            imageVector = Icons.Filled.LocationOn,
-            tint = Color.LightGray,
-            contentDescription = null)
-    }
-
-}
-
-
-@Composable
-fun AddPointInFrontButton(
-    viewModel: MainViewModel,
-    engine: Engine,
-    sessionState: MutableState<Session?>,
-    frame: MutableState<Frame?>,
-    modelLoader: ModelLoader,
-    materialLoader: MaterialLoader,
-    modelPools: MutableMap<String, MutableList<ModelInstance>>,
-    cameraNode: ARCameraNode,
-    childNodes: SnapshotStateList<Node>
+    childNodes: SnapshotStateList<Node>,
+    type: String
 
     ){
 
@@ -415,31 +341,97 @@ fun AddPointInFrontButton(
             .clip(CircleShape)
             .clickable {
 
-                val poseInFront = cameraNode.pose?.compose(
-                    Pose.makeTranslation(0f, 0f, -1f)
+                var isPolygonClosed = false
+
+                val pose = cameraNode.pose?.compose(
+                    when(type){
+                        "location" ->{
+                            Pose.makeTranslation(0f, -0.25f, 0f)
+                        }
+                        else ->{
+                            Pose.makeTranslation(0f, 0f, -1f)
+                        }
+                    }
                 )
 
                 if (frame.value?.camera?.trackingState == TrackingState.TRACKING) {
 
-                    val anchor = sessionState.value?.createAnchor(poseInFront)
-                    anchor?.let {
-                        val node = createAnchorNode(
-                            viewModel = viewModel,
-                            engine = engine,
-                            modelLoader = modelLoader,
-                            modelPools = modelPools,
-                            materialLoader = materialLoader,
-                            anchor = it
-                        )
-                        childNodes += node
+                    if (viewModel.measurementPoints[viewModel.measurementsNumber].size >= 3) {
+
+                        if(arePosesSimilar(viewModel.measurementPoints[viewModel.measurementsNumber].first(), pose!!)){
+
+                            val polygon = createPolygonMeasurementNodes(
+                                viewModel = viewModel,
+                                engine = engine,
+                                materialLoader = materialLoader,
+                                poses = viewModel.measurementPoints[viewModel.measurementsNumber],
+                                modelLoader = modelLoader,
+                                modelPools = modelPools,
+                            )
+
+                            childNodes += polygon
+
+                            isPolygonClosed = true
+
+
+
+
+                        }
+                        else{
+
+                            val anchor = sessionState.value?.createAnchor(pose)
+
+                            anchor?.let {
+                                val node = createAnchorNode(
+                                    viewModel = viewModel,
+                                    engine = engine,
+                                    modelLoader = modelLoader,
+                                    modelPools = modelPools,
+                                    materialLoader = materialLoader,
+                                    anchor = it
+                                )
+                                childNodes += node
+                            }
+
+                            viewModel.measurementPoints[viewModel.measurementsNumber].add(pose)
+                        }
+
+                    }else{
+                        val anchor = sessionState.value?.createAnchor(pose)
+
+                        anchor?.let {
+                            val node = createAnchorNode(
+                                viewModel = viewModel,
+                                engine = engine,
+                                modelLoader = modelLoader,
+                                modelPools = modelPools,
+                                materialLoader = materialLoader,
+                                anchor = it
+                            )
+                            childNodes += node
+                        }
+
+                        viewModel.measurementPoints[viewModel.measurementsNumber].add(pose!!)
                     }
+
                 }
 
-                viewModel.measurementPoints.add(poseInFront!!)
+                if (viewModel.measurementPoints[viewModel.measurementsNumber].size >= 2) {
 
-                if (viewModel.measurementPoints.size >= 2) {
-                    val start = viewModel.measurementPoints[viewModel.measurementPoints.size - 2]
-                    val end = viewModel.measurementPoints.last()
+
+                    var start = viewModel.measurementPoints[viewModel.measurementsNumber][viewModel.measurementPoints[viewModel.measurementsNumber].lastIndex - 1]
+                    var end = pose!!
+
+                    if(isPolygonClosed) {
+
+                        start = viewModel.measurementPoints[viewModel.measurementsNumber].last()
+                        end = viewModel.measurementPoints[viewModel.measurementsNumber].first()
+
+                        viewModel.measurementsNumber += 1
+                        viewModel.measurementPoints.add(mutableListOf())
+
+                    }
+
 
                     childNodes += createLineMeasurementNodes(
                         viewModel = viewModel,
@@ -459,7 +451,14 @@ fun AddPointInFrontButton(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(16.dp),
-            imageVector = Icons.Filled.Add,
+            imageVector = when(type){
+                "location" -> {
+                    Icons.Filled.LocationOn
+                }
+                else -> {
+                    Icons.Filled.Add
+                }
+            },
             tint = Color.LightGray,
             contentDescription = null)
     }
@@ -564,16 +563,21 @@ fun LoadPointsButton(
                                 )
                             }
 
+                            val poses = mutableListOf<Pose>()
+
+                            feature.geometry.rings.first().forEach{ point ->
+                                poses.add(latLngToPose(originLocation, point))
+                            }
+
                             worldNode.addChildNode(
 
                                 createPolygonMeasurementNodes(
                                     viewModel = viewModel,
                                     engine = engine,
-                                    modelPools = modelPools,
-                                    modelLoader = modelLoader,
                                     materialLoader = materialLoader,
-                                    originLocation = originLocation,
-                                    points = feature.geometry.rings.first()
+                                    poses = poses,
+                                    modelLoader = modelLoader,
+                                    modelPools = modelPools
                                 )
                             )
 
