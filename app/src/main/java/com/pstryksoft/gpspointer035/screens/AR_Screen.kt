@@ -64,6 +64,7 @@ import com.pstryksoft.gpspointer035.R
 import com.pstryksoft.gpspointer035.ar.arePosesSimilar
 import com.pstryksoft.gpspointer035.ar.createAnchorNode
 import com.pstryksoft.gpspointer035.ar.createCompassNode
+import com.pstryksoft.gpspointer035.ar.createCrosshairNode
 import com.pstryksoft.gpspointer035.ar.createLineMeasurementNodes
 import com.pstryksoft.gpspointer035.ar.createPointNode
 import com.pstryksoft.gpspointer035.ar.createPolygonMeasurementNodes
@@ -72,6 +73,7 @@ import com.pstryksoft.gpspointer035.ar.latLngToPose
 import com.pstryksoft.gpspointer035.ar.normalize
 import com.pstryksoft.gpspointer035.database.Geometry
 import dev.romainguy.kotlin.math.Float3
+import io.github.sceneview.ar.arcore.rotation
 import io.github.sceneview.ar.node.ARCameraNode
 import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.loaders.MaterialLoader
@@ -122,6 +124,16 @@ fun AR_Screen(viewModel: MainViewModel){
         modelLoader = modelLoader,
         modelPools = modelPools
     )
+
+    val crosshairNode = rememberNode(engine)
+
+    createCrosshairNode(
+        crosshairNode = crosshairNode,
+        modelLoader = modelLoader,
+        modelPools = modelPools
+    )
+
+    childNodes += crosshairNode
 
 
     LaunchedEffect(Unit) {
@@ -175,6 +187,18 @@ fun AR_Screen(viewModel: MainViewModel){
                         x =frame.value!!.camera.pose.tx(),
                         y =frame.value!!.camera.pose.ty() - 1.0f,
                         z =frame.value!!.camera.pose.tz()
+                    )
+
+                    crosshairNode.worldPosition = Position(
+                        x =frame.value!!.camera.pose.tx(),
+                        y =frame.value!!.camera.pose.ty(),
+                        z =frame.value!!.camera.pose.tz()
+                    )
+
+                    crosshairNode.worldRotation = Position(
+                        x =frame.value!!.camera.pose.rotation.x,
+                        y =frame.value!!.camera.pose.rotation.y,
+                        z =frame.value!!.camera.pose.rotation.z
                     )
 
                     viewModel.arSessionIsTracking = updatedFrame.camera.trackingState == TrackingState.TRACKING

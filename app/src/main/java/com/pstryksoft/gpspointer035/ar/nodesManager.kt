@@ -16,12 +16,15 @@ import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.pstryksoft.gpspointer035.MainViewModel
 import dev.romainguy.kotlin.math.Float3
+import io.github.sceneview.ar.arcore.position
+import io.github.sceneview.ar.node.ARCameraNode
 import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.geometries.Plane
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Position
 import io.github.sceneview.model.ModelInstance
+import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.CubeNode
 import io.github.sceneview.node.MeshNode
 import io.github.sceneview.node.ModelNode
@@ -351,6 +354,25 @@ fun createCompassNode(
         rotation = Float3(90f, 180f, 0f)
         position = Position(0f, -1f, 0f)
         parent = compassNode
+    }
+}
+
+fun createCrosshairNode(
+    crosshairNode: Node,
+    modelLoader: ModelLoader,
+    modelPools: MutableMap<String, MutableList<ModelInstance>>,
+){
+    ModelNode(
+        modelInstance = getModelInstance(
+            modelPath = "models/crosshair.glb",
+            modelLoader = modelLoader,
+            pools = modelPools
+        ),
+    ).apply {
+
+        position = Position(0f, 0f, -1f)
+        scale = Float3(0.004f)
+        parent = crosshairNode
     }
 }
 
