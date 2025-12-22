@@ -27,6 +27,9 @@ import io.github.sceneview.node.MeshNode
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.PlaneNode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.nio.FloatBuffer
 import java.nio.ShortBuffer
 import java.util.Locale
@@ -135,7 +138,8 @@ fun createLineMeasurementNodes(
         parentNode = node,
         value = distance,
         modelLoader = modelLoader,
-        modelPools = modelPools
+        modelPools = modelPools,
+        type = "line"
     )
 
     return node
@@ -219,26 +223,32 @@ fun createPolygonMeasurementNodes(
     textNode.parent = polygonNode
     textNode.position = Float3(center[0], center[1] + 0.1f, center[2])
 
+    CoroutineScope(Dispatchers.Main).launch {
 
-    MeshNode(
-        engine = engine,
-        primitiveType = RenderableManager.PrimitiveType.TRIANGLES,
-        vertexBuffer = vertexBuffer,
-        indexBuffer = indexBuffer,
-        boundingBox = boundingBox,
-        materialInstance = materialLoader.createColorInstance(Color.Red),
-    ).apply {
-        parent = polygonNode
+        val material = materialLoader.loadMaterial("materials/polygon_material.filamat")
+
+        MeshNode(
+            engine = engine,
+            primitiveType = RenderableManager.PrimitiveType.TRIANGLES,
+            vertexBuffer = vertexBuffer,
+            indexBuffer = indexBuffer,
+            boundingBox = boundingBox,
+            materialInstance = material!!.createInstance(),
+        ).apply {
+            parent = polygonNode
+
+        }
+
+        createTextNode(
+            viewModel = viewModel,
+            parentNode = textNode,
+            value = area,
+            modelLoader = modelLoader,
+            modelPools = modelPools,
+            type = "area"
+        )
 
     }
-
-    createTextNode(
-        viewModel = viewModel,
-        parentNode = textNode,
-        value = area,
-        modelLoader = modelLoader,
-        modelPools = modelPools
-    )
 
     return polygonNode
 
@@ -282,10 +292,12 @@ fun createTextNode(
     value: Float,
     modelLoader: ModelLoader,
     modelPools: MutableMap<String, MutableList<ModelInstance>>,
-
+    type: String
     ){
 
-    val text = String.format(Locale.US, "%.2f m", value)
+    var text = String.format(Locale.US, "%.2f m", value)
+
+    if(type == "area") text += "²"
 
     val totalWidth = text.sumOf {
         (viewModel.charWidths[it] ?: 0.05f).toDouble()
@@ -301,6 +313,8 @@ fun createTextNode(
             return@forEach
         }
 
+        val offsetY = if(char != '²') 0.05f else 0.09f
+
         ModelNode(
             modelInstance = getModelInstance(
                 modelPath = modelPath,
@@ -308,7 +322,7 @@ fun createTextNode(
                 pools = modelPools
             )
         ).apply {
-            position = Float3(0f, 0.05f, cursorZ)
+            position = Float3(0f, offsetY, cursorZ)
             rotation = Float3(0f, -90f, 0f)
             scale = Float3(0.075f)
             parent = parentNode
@@ -359,6 +373,7 @@ fun modelForChar(c: Char): String? =
         '0','1','2','3','4','5','6','7','8','9' -> "models/$c.glb"
         '.' -> "models/dot.glb"
         'm' -> "models/m.glb"
+        '²' -> "models/power.glb"
         ' ' -> null // tylko odstęp
         else -> null
     }

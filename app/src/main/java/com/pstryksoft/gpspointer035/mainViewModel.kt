@@ -171,7 +171,8 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
         '8' to 0.04f,
         '9' to 0.04f,
         '.' to 0.02f,
-        'm' to 0.03f,
+        'm' to 0.055f,
+        '²' to 0.01f,
         ' ' to 0.01f
     )
 
