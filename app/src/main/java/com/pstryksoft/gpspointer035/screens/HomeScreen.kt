@@ -54,7 +54,7 @@ import com.pstryksoft.gpspointer035.panels.PolygonPanel
 @OptIn(ExperimentalFoundationApi::class)
 @SuppressLint("DefaultLocale")
 @Composable
-fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(String)-> Unit, onStopClick:()->Unit, cameraPositionState: CameraPositionState, viewModel: MainViewModel) {
+fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:()-> Unit, onStopClick:()->Unit, cameraPositionState: CameraPositionState, viewModel: MainViewModel) {
 
 
     val markerState = remember { MarkerState(position = viewModel.currentLocation) }
@@ -96,7 +96,7 @@ fun HomeScreen(onClick:(String) -> Unit,onLongClick:()->Unit, onClearClick:(Stri
                         onModeChange = {mode ->
                             viewModel.currentMode = mode
                         },
-                        onClearClick = {onClearClick},
+                        onClearClick = {onClearClick()},
                         onLocateClick = {cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(viewModel.currentLocation, 18f))},
                         onAddPoint = {onClick("point")},
                         onHomeClick = {},
@@ -147,7 +147,7 @@ fun MapTopBar(
             Text(text = display, fontSize = 20.sp)
         },
         actions = {
-            IconButton(onClick = onClearClick) { Icon(Icons.Filled.Delete, contentDescription = null) }
+            IconButton(onClick = {onClearClick()}) { Icon(Icons.Filled.Delete, contentDescription = null) }
             IconButton(onClick = onLocateClick) { Icon(Icons.Filled.MyLocation, contentDescription = null) }
             IconButton(onClick = onShowPanelClick) {
                 if(showPanel){
@@ -300,7 +300,7 @@ fun MapControlsPanel(
 ) {
 
 
-        MapTopBar(fileName = fileName, showPanel = viewModel.showModePanel, onClearClick = onClearClick, onLocateClick = onLocateClick, onShowPanelClick = {viewModel.showModePanel =!viewModel.showModePanel})
+        MapTopBar(fileName = fileName, showPanel = viewModel.showModePanel, onClearClick = {viewModel.removeFeature()}, onLocateClick = onLocateClick, onShowPanelClick = {viewModel.showModePanel =!viewModel.showModePanel})
         if(viewModel.showModePanel){
             Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.fillMaxWidth()) {
                 ModeSelector(currentMode = currentMode, onModeChange = onModeChange, modifier = Modifier.align(Alignment.CenterStart))
@@ -308,7 +308,7 @@ fun MapControlsPanel(
         }
         when(viewModel.currentMode){
             MapMode.POINT -> {
-                PointPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick()})
+                PointPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick()}, )
             }
             MapMode.POLYGON -> {
                 PolygonPanel(viewModel=viewModel, onAddPoint, onLongClick = {onLongClick})

@@ -100,16 +100,25 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
 
 
     //migracja na GeoFeatures
-
-    var currentFeatures = mutableListOf<GeoFeature>()
+    var currentFeatures = mutableStateListOf<GeoFeature>()
 
     fun addFeature(feature: GeoFeature) {
         currentFeatures += feature
     }
 
-    fun removeFeature(id: String) {
-        currentFeatures.removeAll { it.id == id }
+    fun removeFeature() {
+        try {
+            currentFeatures.removeAt(currentFeatures.lastIndex)
+            Log.d("delete", "deleted point")
+        }catch (e: IndexOutOfBoundsException){
+            Log.d("delete", "list empty")
+        }catch (e: Exception){
+            Log.d("delete", "error: $e")
+        }
+
     }
+
+
     var projectFeaturesMaxId by mutableIntStateOf(0)
 
 
@@ -332,17 +341,18 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
         markers.clear()
     }
 
+    //tymczasowo
+    var speed: Double = 0.0
+    var bearing: Double = 0.0
+    var time: Long = 0L
+
     var locationIsReadyAR by mutableStateOf(false)
 
     lateinit var fusedLocationProviderClient: FusedLocationProviderClient
 
     var locationCallback: LocationCallback = object : LocationCallback() {
-
         override fun onLocationResult(locationResult: LocationResult) {
-
             super.onLocationResult(locationResult)
-            locationResult ?: return
-
             val loc = locationResult.lastLocation ?: return
 
             if (loc.accuracy < 40f) {
@@ -357,18 +367,13 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
                     val avgLat = locationList.map { it.latitude }.average()
                     val avgLon = locationList.map { it.longitude }.average()
 
-                    // 2. Oblicz średnią odległość wszystkich punktów od średniej pozycji
                     val distances = locationList.map { haversineDistance(it.latitude, it.longitude, avgLat, avgLon) }
                     longMesAccuracy = distances.average().toFloat()
 
-
-
-                    // 1. Oblicz średnią pozycję GPS
-
                 }
                 currentLocation = LatLng(location.latitude, location.longitude)
-                altitude = location.altitude
-                accuracy = location.accuracy.toDouble()
+
+
             }
         }
     }

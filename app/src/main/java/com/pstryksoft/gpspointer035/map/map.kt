@@ -1,7 +1,11 @@
 package com.pstryksoft.gpspointer035.map
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.Surface
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -19,10 +23,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.google.android.gms.maps.CameraUpdateFactory
+import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MapStyleOptions
@@ -40,6 +48,10 @@ import com.pstryksoft.gpspointer035.R
 import com.pstryksoft.gpspointer035.database.GeoFeature
 import com.pstryksoft.gpspointer035.database.Geometry
 import kotlinx.coroutines.delay
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 
 
 @SuppressLint("UnrememberedMutableState")
@@ -47,9 +59,10 @@ import kotlinx.coroutines.delay
 fun MapWithFeatures(
     viewModel: MainViewModel,
     cameraPositionState: CameraPositionState,
-    features: List<GeoFeature>,              // pochodzi z ViewModel: mutableStateListOf<GeoFeature>()
+    features: MutableList<GeoFeature>,
     currentLocation: LatLng? = null
 ) {
+    val context = LocalContext.current
 
     GoogleMap(
         cameraPositionState = cameraPositionState,
@@ -59,12 +72,41 @@ fun MapWithFeatures(
             .fillMaxWidth()
             .background(color = colorResource(R.color.background_dark)),
     ) {
-        // opcjonalny marker bieżącej pozycji
+
         currentLocation?.let { loc ->
+            // marker na aktualnej pozycji
             Marker(
                 state = MarkerState(position = loc),
                 title = "Current location",
                 icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_BLUE)
+
+            )
+
+            // punkt na północ (np. 50 metrów)
+            val northPoint = remember(loc) {
+                destinationLatLng(loc, 50.0, 0.0) // 0° = północ
+            }
+
+            // ikona strzałki (z wektora). Recompute gdy zmieni się pozycja
+            val arrowDescriptor = remember(loc) {
+                bitmapDescriptorFromVector(context, R.drawable.ic_arrow_up)
+            }
+
+            // linia od pozycji do punktu północnego
+            Polyline(
+                points = listOf(loc, northPoint),
+                clickable = false,
+                width = 8f,
+                color = Color.Red
+            )
+
+            // marker ze strzałką na końcu linii (strzałka skierowana 'w górę' w pliku wektora -> pokazuje północ)
+            Marker(
+                state = MarkerState(position = northPoint),
+                title = "North",
+                icon = arrowDescriptor,
+                anchor = Offset(0.5f, 0.5f)
+                // anchor domyślnie (0.5, 1.0) — jeśli trzeba przesunąć, ustaw anchor = Offset(x,y)
             )
         }
 
@@ -114,8 +156,31 @@ fun MapWithFeatures(
             }
         }
     }
+}
 
+fun destinationLatLng(start: LatLng, distanceMeters: Double, bearingDeg: Double): LatLng {
+    val radius = 6371000.0 //
+    val bearing = Math.toRadians(bearingDeg)
+    val lat1 = Math.toRadians(start.latitude)
+    val lon1 = Math.toRadians(start.longitude)
+    val dDivR = distanceMeters / radius
 
+    val lat2 = asin(sin(lat1) * cos(dDivR) + cos(lat1) * sin(dDivR) * cos(bearing))
+    val lon2 = lon1 + atan2(
+        sin(bearing) * sin(dDivR) * cos(lat1),
+        cos(dDivR) - sin(lat1) * sin(lat2)
+    )
 
+    return LatLng(Math.toDegrees(lat2), Math.toDegrees(lon2))
+}
 
+fun bitmapDescriptorFromVector(context: Context, @DrawableRes vectorResId: Int): BitmapDescriptor {
+    val vectorDrawable = ContextCompat.getDrawable(context, vectorResId)!!
+    val width = vectorDrawable.intrinsicWidth.takeIf { it > 0 } ?: 64
+    val height = vectorDrawable.intrinsicHeight.takeIf { it > 0 } ?: 64
+    vectorDrawable.setBounds(0, 0, width, height)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    vectorDrawable.draw(canvas)
+    return BitmapDescriptorFactory.fromBitmap(bitmap)
 }

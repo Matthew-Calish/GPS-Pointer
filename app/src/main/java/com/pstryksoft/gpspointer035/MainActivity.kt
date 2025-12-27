@@ -1,23 +1,13 @@
 package com.pstryksoft.gpspointer035
 
 import android.annotation.SuppressLint
-import android.app.Activity
-import android.content.ContentUris
-import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
-import android.database.Cursor
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.LocationManager
 import android.location.OnNmeaMessageListener
-import android.net.Uri
 import android.os.Bundle
-import android.os.Environment
 import android.os.Looper
-import android.provider.MediaStore
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -26,7 +16,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -39,7 +28,6 @@ import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -48,22 +36,19 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import dev.romainguy.kotlin.math.Float3
@@ -84,7 +69,6 @@ import com.pstryksoft.gpspointer035.dialogs.AddProjectDialog
 import com.pstryksoft.gpspointer035.screens.AR_Screen
 import com.pstryksoft.gpspointer035.screens.DataScreen
 import com.pstryksoft.gpspointer035.screens.HomeScreen
-import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
 import io.github.sceneview.collision.Quaternion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,8 +78,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
-import java.io.IOException
-import java.io.OutputStream
 import kotlin.math.asin
 import kotlin.math.atan2
 
@@ -343,68 +325,6 @@ class MainActivity : ComponentActivity() {
             viewModel.startTrackingSatellites(context)
         }
     }
-
-    //creating text file with points data
-    private fun appendTextFileInDocuments(context: Context, fileName: String, content: String) {
-        if (fileName.isEmpty()) {
-            Toast.makeText(context, context.getString(R.string.filenameEmpty), Toast.LENGTH_LONG).show()
-            return
-        }
-
-        val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-
-        val projection = arrayOf(
-            MediaStore.Files.FileColumns._ID,
-            MediaStore.Files.FileColumns.DISPLAY_NAME,
-            MediaStore.Files.FileColumns.RELATIVE_PATH
-        )
-
-        val selection = "${MediaStore.Files.FileColumns.DISPLAY_NAME} = ? AND ${MediaStore.Files.FileColumns.RELATIVE_PATH} = ?"
-        val selectionArgs = arrayOf("$fileName.txt", "${Environment.DIRECTORY_DOCUMENTS}/")
-
-        val cursor: Cursor? = context.contentResolver.query(
-            collection,
-            projection,
-            selection,
-            selectionArgs,
-            null
-        )
-
-        val uri: Uri? = if (cursor != null && cursor.moveToFirst()) {
-            val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID))
-            ContentUris.withAppendedId(collection, id)
-        } else {
-            val contentValues = ContentValues().apply {
-                put(MediaStore.Files.FileColumns.DISPLAY_NAME, "$fileName.txt")
-                put(MediaStore.Files.FileColumns.MIME_TYPE, "text/plain")
-                put(MediaStore.Files.FileColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS)
-            }
-            context.contentResolver.insert(collection, contentValues)
-        }
-
-        cursor?.close()
-
-        if (uri != null) {
-            mainVM.projectUri = mutableStateOf(uri)
-            var outputStream: OutputStream? = null
-            try {
-                outputStream = context.contentResolver.openOutputStream(uri, "wa")
-                if (outputStream != null) {
-                    outputStream.write(content.toByteArray())
-                    outputStream.flush()
-                    Toast.makeText(context, context.getString(R.string.appenSucces), Toast.LENGTH_SHORT).show()
-                }
-            } catch (e: IOException) {
-                e.printStackTrace()
-                Toast.makeText(context, context.getString(R.string.appenFail), Toast.LENGTH_SHORT).show()
-            } finally {
-                outputStream?.close()
-            }
-        } else {
-            Toast.makeText(context,context.getString(R.string.createFail), Toast.LENGTH_SHORT).show()
-        }
-    }
-
 
 
     private fun clearMarkers(){
@@ -659,7 +579,7 @@ class MainActivity : ComponentActivity() {
                                     startLongMeasurement()
                                 },
                                 onClearClick = {
-                                    clearMarkers() },
+                                    mainVM.removeFeature() },
                                 onStopClick = {
                                     stopLongMeasurement()
                                     makeMes(mainVM, cameraPositionState, context, lifecycleScope, mainVM.longMeasuredLocation)
@@ -686,7 +606,10 @@ class MainActivity : ComponentActivity() {
                                         if (mainVM.currentProjectMeta.value != null){
                                             val features = loadFeaturesGeoJson(context, mainVM.currentProjectMeta.value!!.id )
                                             if(!features.isNullOrEmpty()){
-                                                mainVM.currentFeatures =  features as MutableList<GeoFeature>
+                                                val mutableFeatures = features as MutableList<GeoFeature>
+                                                mainVM.currentFeatures =  mutableStateListOf<GeoFeature>().apply {
+                                                    addAll(mutableFeatures)
+                                                }
                                             }
                                         }
 
