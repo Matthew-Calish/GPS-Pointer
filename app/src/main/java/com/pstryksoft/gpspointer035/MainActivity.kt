@@ -1,5 +1,6 @@
 package com.pstryksoft.gpspointer035
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
@@ -7,6 +8,7 @@ import android.hardware.SensorManager
 import android.location.LocationManager
 import android.location.OnNmeaMessageListener
 import android.os.Bundle
+import android.os.Environment
 import android.os.Looper
 import android.util.Log
 import android.widget.Toast
@@ -66,9 +68,11 @@ import com.pstryksoft.gpspointer035.database.funs.loadProjectIds
 import com.pstryksoft.gpspointer035.database.funs.loadProjectMeta
 import com.pstryksoft.gpspointer035.database.funs.saveProjectMeta
 import com.pstryksoft.gpspointer035.dialogs.AddProjectDialog
+import com.pstryksoft.gpspointer035.exportManager.exportProjectToShapefiles
 import com.pstryksoft.gpspointer035.screens.AR_Screen
 import com.pstryksoft.gpspointer035.screens.DataScreen
 import com.pstryksoft.gpspointer035.screens.HomeScreen
+import com.pstryksoft.gpspointer035.ui.theme.GPSpointer035Theme
 import io.github.sceneview.collision.Quaternion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,8 +96,8 @@ class MainActivity : ComponentActivity() {
         ViewModelProvider.AndroidViewModelFactory.getInstance(application)
     }
     private val permission = arrayOf(
-        android.Manifest.permission.ACCESS_COARSE_LOCATION,
-        android.Manifest.permission.ACCESS_FINE_LOCATION,)
+        Manifest.permission.ACCESS_COARSE_LOCATION,
+        Manifest.permission.ACCESS_FINE_LOCATION,)
 
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO
@@ -242,7 +246,7 @@ class MainActivity : ComponentActivity() {
                     val geoidHeight = tokens[11].toDoubleOrNull() ?: return@OnNmeaMessageListener
 
                     val altitudeMSL = altitudeEllipsoidal - geoidHeight
-                    Log.d("AltitudeLog", altitudeMSL.toString())
+
 
                     //mainVM.altitude = altitudeMSL
                 }
@@ -286,7 +290,14 @@ class MainActivity : ComponentActivity() {
 
         if (mainVM.locationList.isNotEmpty()) {
 
-            val filteredLocations = mainVM.locationList.filter { it.accuracy <= 10 }
+            val filteredLocations = mainVM.locationList.filter { it.accuracy <= 15 }
+
+
+            if (filteredLocations.isEmpty()){
+                Toast.makeText(this@MainActivity, this.getString(R.string.longMesError), Toast.LENGTH_SHORT).show()
+                longMeasurementJob?.cancel()
+                return
+            }
 
             val avgLatitude = filteredLocations.map { it.latitude }.average()
             val avgLongitude = filteredLocations.map { it.longitude }.average()
@@ -493,32 +504,42 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(pagerState.currentPage){
                 selectedTab = pagerState.currentPage
             }
-
+            GPSpointer035Theme {
                 Surface(
                     color = colorResource(R.color.background_dark)
                 ) {
 
 
-                    if(mainVM.showAddProject){
+                    if (mainVM.showAddProject) {
                         AddProjectDialog(
-                            onConfirm = {projectMeta ->
+                            onConfirm = { projectMeta ->
                                 mainVM.projectList.add(projectMeta)
                                 var succes = false
                                 lifecycleScope.launch {
-                                    succes = saveProjectMeta(context, projectMeta.id, projectMeta.name, projectMeta.author, projectMeta.description, projectMeta.createdAt, projectMeta.modifiedAt, projectMeta.crs, projectMeta.version)
+                                    succes = saveProjectMeta(
+                                        context,
+                                        projectMeta.id,
+                                        projectMeta.name,
+                                        projectMeta.author,
+                                        projectMeta.description,
+                                        projectMeta.createdAt,
+                                        projectMeta.modifiedAt,
+                                        projectMeta.crs,
+                                        projectMeta.version
+                                    )
                                 }
 
 
                                 mainVM.showAddProject = false
                             },
-                            onDismiss = {mainVM.showAddProject = false}
+                            onDismiss = { mainVM.showAddProject = false }
                         )
                     }
 
                     Column(
                         modifier = Modifier
-                        .fillMaxSize()
-                        .systemBarsPadding()
+                            .fillMaxSize()
+                            .systemBarsPadding()
                     )
                     {
 
@@ -545,77 +566,153 @@ class MainActivity : ComponentActivity() {
                                     },
                                     icon = {
                                         Icon(
-                                            imageVector =if (selectedTab == index){
-                                                tabItem.selectedIcon }
-                                            else{
+                                            imageVector = if (selectedTab == index) {
+                                                tabItem.selectedIcon
+                                            } else {
                                                 tabItem.unselectedIcon
                                             },
                                             tint = Color.LightGray,
-                                            contentDescription = tabItem.title)
+                                            contentDescription = tabItem.title
+                                        )
                                     },
 
                                     )
                             }
                         }
-                        when (selectedTab){
+                        when (selectedTab) {
                             0 -> {
-                                when(mainVM.locationIsReadyAR){
+                                when (mainVM.locationIsReadyAR) {
                                     true -> {
 
                                         AR_Screen(viewModel = mainVM)
                                     }
+
                                     false -> {}
                                 }
 
                             }
 
                             1 ->
-                                HomeScreen(onClick = {
-                                Toast.makeText(context,"Point added", Toast.LENGTH_SHORT ).show()
-                                makeMes(mainVM, cameraPositionState, context, lifecycleScope, mainVM.currentLocation)
-                                },
-                                onLongClick = {
-                                    Toast.makeText(context,"Long mes started", Toast.LENGTH_SHORT ).show()
-                                    startLongMeasurement()
-                                },
-                                onClearClick = {
-                                    mainVM.removeFeature() },
-                                onStopClick = {
-                                    stopLongMeasurement()
-                                    makeMes(mainVM, cameraPositionState, context, lifecycleScope, mainVM.longMeasuredLocation)
-                                },
-                                cameraPositionState,  mainVM)
+                                HomeScreen(
+                                    onClick = {
+                                        Toast.makeText(context, "Point added", Toast.LENGTH_SHORT)
+                                            .show()
+                                        makeMes(
+                                            mainVM,
+                                            cameraPositionState,
+                                            context,
+                                            lifecycleScope,
+                                            mainVM.currentLocation
+                                        )
+                                    },
+                                    onLongClick = {
+                                        Toast.makeText(
+                                            context,
+                                            "Long mes started",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        startLongMeasurement()
+                                    },
+                                    onClearClick = {
+
+                                        mainVM.removeFeature()
+                                    },
+                                    onStopClick = {
+                                        stopLongMeasurement()
+                                        makeMes(
+                                            mainVM,
+                                            cameraPositionState,
+                                            context,
+                                            lifecycleScope,
+                                            mainVM.longMeasuredLocation
+                                        )
+                                    },
+                                    cameraPositionState, mainVM
+                                )
 
 
-
-                            2-> DataScreen(
+                            2 -> DataScreen(
                                 projects = mainVM.projectList,
                                 onAddProject = {
                                     mainVM.showAddProject = true
                                 },
                                 onImportProject = {},
-                                onDeleteProject = {
-                                        project ->
+                                onDeleteProject = { project ->
                                     deleteProject(project.id, context)
                                     loadProjects(context)
                                 },
-                                onLoadProject = {project ->
+                                onLoadProject = { project ->
                                     mainVM.currentProjectMeta.value = project
                                     mainVM.currentFeatures.clear()
                                     lifecycleScope.launch {
-                                        if (mainVM.currentProjectMeta.value != null){
-                                            val features = loadFeaturesGeoJson(context, mainVM.currentProjectMeta.value!!.id )
-                                            if(!features.isNullOrEmpty()){
-                                                val mutableFeatures = features as MutableList<GeoFeature>
-                                                mainVM.currentFeatures =  mutableStateListOf<GeoFeature>().apply {
-                                                    addAll(mutableFeatures)
-                                                }
+                                        if (mainVM.currentProjectMeta.value != null) {
+                                            val features = loadFeaturesGeoJson(
+                                                context,
+                                                mainVM.currentProjectMeta.value!!.id
+                                            )
+                                            if (!features.isNullOrEmpty()) {
+                                                val mutableFeatures =
+                                                    features as MutableList<GeoFeature>
+                                                mainVM.currentFeatures =
+                                                    mutableStateListOf<GeoFeature>().apply {
+                                                        addAll(mutableFeatures)
+                                                    }
                                             }
                                         }
 
                                     }
+                                    Toast.makeText(context, "Project loaded", Toast.LENGTH_SHORT)
+                                        .show()
+                                },
+                                onExportProject = { project ->
+                                    Log.d("export", "export Start")
+
+
+                                    lifecycleScope.launch {
+                                        try {
+                                            val features = loadFeaturesGeoJson(context, project.id)
+                                            val baseDir =
+                                                context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)
+                                            val exportDir =
+                                                File(baseDir, "export/export_${project.name}")
+                                            exportDir.mkdirs()
+
+                                            if (!features.isNullOrEmpty()) {
+                                                Log.d("export", "features ready")
+
+                                                val suscces = exportProjectToShapefiles(
+                                                    context = context,
+                                                    projectId = project.id,
+                                                    features = features,
+                                                    outputDir = exportDir,
+                                                    baseName = project.name,
+                                                    crs = project.crs
+                                                )
+                                                if (suscces) {
+                                                    Toast.makeText(
+                                                        context, "Project exported successfully",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                } else {
+                                                    Toast.makeText(
+                                                        context, "Project export error",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                                Log.d("export", "features export: $suscces")
+                                            } else {
+                                                Log.d("export", "features empty")
+                                            }
+                                        } catch (e: Exception) {
+                                            Log.d("export", "error $e")
+                                        }
+
+
+                                    }
+
 
                                 }
+
                             )
 
 
@@ -623,7 +720,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                 }
-
+            }
         }
     }
 }

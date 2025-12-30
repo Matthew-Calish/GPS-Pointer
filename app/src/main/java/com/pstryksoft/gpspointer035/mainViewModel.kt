@@ -91,6 +91,11 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     var altitudeMeters by mutableDoubleStateOf(0.0)
     var basePoint by mutableStateOf<LatLng>(LatLng(0.toDouble(), 0.toDouble()))
     var targetPoint by mutableStateOf<LatLng>(LatLng(0.toDouble(), 0.toDouble()))
+    var bearing by mutableDoubleStateOf(0.0)
+
+
+
+
 
     var azimuth by mutableStateOf(0f)
     var meanAzimuth by mutableStateOf(0f)
@@ -333,18 +338,13 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     }
 
 
-    fun addMarker(location: LatLng) {
-        markers.add(location)
-    }
+
 
     fun clearMarkers() {
         markers.clear()
     }
 
-    //tymczasowo
-    var speed: Double = 0.0
-    var bearing: Double = 0.0
-    var time: Long = 0L
+
 
     var locationIsReadyAR by mutableStateOf(false)
 
@@ -372,6 +372,9 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
 
                 }
                 currentLocation = LatLng(location.latitude, location.longitude)
+                altitude = location.altitude
+                accuracy = location.accuracy.toDouble()
+                bearing = location.bearing.toDouble()
 
 
             }

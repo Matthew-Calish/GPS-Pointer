@@ -1,8 +1,10 @@
 package com.pstryksoft.gpspointer035.screens
 
 import android.annotation.SuppressLint
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,11 +35,17 @@ import com.pstryksoft.gpspointer035.LongMesDialog
 import com.pstryksoft.gpspointer035.MainViewModel
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.LatLng
 import java.util.Locale
@@ -209,34 +217,82 @@ fun CoordinatesCard(
     longitude: Double,
     altitude: Double,
     accuracy: Double,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showCopyIcon: Boolean = true,
+    enableLongPressToCopy: Boolean = true
 ) {
-    // Zawsze pokazujemy 4 miejsca po przecinku — użycie Locale.US zapewnia kropkę zamiast przecinka
-    fun fmt(value: Double) = String.format(Locale.US, "%.4f", value)
+    fun fmt(value: Double) = String.format(Locale.US, "%.5f", value)
+    fun fmtM(value: Double) = String.format(Locale.US, "%.2f", value)
+
+
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+
+    val copyText = buildString {
+        append("${stringResource(id = R.string.Lat)}: ${fmt(latitude)}\n")
+        append("${stringResource(id = R.string.Lng)}: ${fmt(longitude)}\n")
+        append("${stringResource(id = R.string.Alt)}: ${fmtM(altitude)}\n")
+        append("${stringResource(id = R.string.Acc)}: ${fmtM(accuracy)}")
+    }
+
+    val copyAction = {
+        clipboard.setText(AnnotatedString(copyText))
+        Toast.makeText(context, "Copied to clipboard", Toast.LENGTH_SHORT).show()
+    }
+
+    // Dodajemy detekcję długiego naciśnięcia jeśli włączone
+    val baseModifier = if (enableLongPressToCopy) {
+        modifier.pointerInput(Unit) {
+            detectTapGestures(onLongPress = { copyAction() })
+        }
+    } else modifier
 
     Card(
-        modifier = modifier
+        modifier = baseModifier
             .padding(4.dp)
             .widthIn(min = 160.dp)
             .wrapContentHeight(),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
     ) {
-        Column(modifier = Modifier.padding(10.dp), horizontalAlignment = Alignment.Start) {
-            Text(text = stringResource(id = R.string.Lat), fontSize = 11.sp)
-            Text(text = fmt(latitude), fontSize = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier
+                .padding(10.dp)
+                .align(Alignment.TopStart),
+                horizontalAlignment = Alignment.Start
+            ) {
+                Text(text = stringResource(id = R.string.Lat), fontSize = 11.sp)
+                Text(text = fmt(latitude), fontSize = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
 
-            Text(text = stringResource(id =R.string.Lng), fontSize = 11.sp)
-            Text(text = fmt(longitude), fontSize = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
+                Text(text = stringResource(id = R.string.Lng), fontSize = 11.sp)
+                Text(text = fmt(longitude), fontSize = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
 
-            Text(text = stringResource(id = R.string.Alt), fontSize = 11.sp)
-            Text(text = fmt(altitude), fontSize = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
+                Text(text = stringResource(id = R.string.Alt), fontSize = 11.sp)
+                Text(text = fmtM(altitude), fontSize = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
 
-            Text(text = stringResource(id = R.string.Acc), fontSize = 11.sp)
-            Text(text = fmt(accuracy), fontSize = 20.sp)
+                Text(text = stringResource(id = R.string.Acc), fontSize = 11.sp)
+                Text(text = fmtM(accuracy), fontSize = 20.sp)
+            }
+
+            if (showCopyIcon) {
+                IconButton(
+                    onClick = copyAction,
+                    modifier = Modifier
+                        .size(33.dp)
+                        .align(Alignment.BottomEnd)
+                        .size(32.dp)
+
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ContentCopy,
+                        contentDescription = "Copy Coordinates"
+                    )
+                }
+            }
         }
     }
 }
+
 
 @Composable
 fun SatelliteCard(

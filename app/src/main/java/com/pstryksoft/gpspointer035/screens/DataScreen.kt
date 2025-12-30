@@ -33,7 +33,8 @@ fun DataScreen(
     onAddProject: () -> Unit,
     onImportProject: () -> Unit,
     onLoadProject: (ProjectMeta) -> Unit,
-    onDeleteProject: (ProjectMeta) -> Unit
+    onDeleteProject: (ProjectMeta) -> Unit,
+    onExportProject: (ProjectMeta) -> Unit
 ) {
     val dateFormatter = remember {
         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
@@ -116,15 +117,28 @@ fun DataScreen(
                                         horizontalAlignment = Alignment.End,
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Button(
-                                            onClick = { onLoadProject(project) },
-                                            contentPadding = PaddingValues(
-                                                horizontal = 12.dp,
-                                                vertical = 6.dp
-                                            )
-                                        ) {
-                                            Text("Load")
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)){
+                                            Button(
+                                                onClick = { onLoadProject(project) },
+                                                contentPadding = PaddingValues(
+                                                    horizontal = 12.dp,
+                                                    vertical = 6.dp
+                                                ),
+                                                shape = RoundedCornerShape(12.dp)
+                                            ) {
+                                                Text("Load")
+                                            }
+                                            OutlinedButton(onClick = {onExportProject(project)},
+                                                contentPadding = PaddingValues(
+                                                    horizontal = 12.dp,
+                                                    vertical = 6.dp
+                                                ),
+                                                shape = RoundedCornerShape(12.dp)
+                                                ) {
+                                                Text("Export")
+                                            }
                                         }
+
 
                                         IconButton(
                                             onClick = { sheetProject = project }
@@ -209,19 +223,19 @@ fun DataScreen(
             if (toDelete != null) {
                 AlertDialog(
                     onDismissRequest = { showDeleteDialogFor = null },
-                    title = { Text("Usuń projekt?") },
-                    text = { Text("Czy na pewno chcesz usunąć projekt \"${toDelete.name}\"?") },
+                    title = { Text("Delete this project?") },
+                    text = { Text("Are you sure you want to delete project \"${toDelete.name}\"?") },
                     confirmButton = {
                         TextButton(onClick = {
                             onDeleteProject(toDelete)
                             showDeleteDialogFor = null
                         }) {
-                            Text("delete project")
+                            Text("Delete")
                         }
                     },
                     dismissButton = {
                         TextButton(onClick = { showDeleteDialogFor = null }) {
-                            Text("cancel")
+                            Text("Cancel")
                         }
                     }
                 )
@@ -230,7 +244,6 @@ fun DataScreen(
     }
 }
 
-/** Przykladowe dane i preview — opcjonalne */
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun dataScreenPreview() {
@@ -266,7 +279,8 @@ fun dataScreenPreview() {
             onAddProject = { /*TODO*/ },
             onImportProject = { /*TODO*/ },
             onLoadProject = { /*TODO*/ },
-            onDeleteProject = { /*TODO*/ }
+            onDeleteProject = { /*TODO*/ },
+            onExportProject = {}
         )
     }
 }

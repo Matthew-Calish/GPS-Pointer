@@ -51,37 +51,36 @@ fun PolarPanel(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
+                        Text(text = "Azimuth %.1f".format(viewModel.azimuth), fontSize = 12.sp)
+                        Text(
+                            text = "Base point",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
 
-                    val basePoint: LatLng = viewModel.basePoint
+                        Text(text = "Lat: %.6f".format(viewModel.basePoint.latitude), fontSize = 12.sp)
+                        Text(text = "Lng: %.6f".format(viewModel.basePoint.longitude), fontSize = 12.sp)
 
-                    Text(
-                        text = "Base point",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(text = "Lat: %.6f".format(basePoint.latitude), fontSize = 12.sp)
-                    Text(text = "Lng: %.6f".format(basePoint.longitude), fontSize = 12.sp)
+                        Spacer(modifier = Modifier.height(6.dp))
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                        val angle = viewModel.angleDegrees
+                        val distance = viewModel.distanceMeters
 
-                    val angle = viewModel.angleDegrees
-                    val distance = viewModel.distanceMeters
+                        Text(text = "Angle: %.2f°".format(angle), fontSize = 12.sp)
+                        Text(text = "Distance: %.2f m".format(distance), fontSize = 12.sp)
 
-                    Text(text = "Angle: %.2f°".format(angle), fontSize = 12.sp)
-                    Text(text = "Distance: %.2f m".format(distance), fontSize = 12.sp)
+                        Spacer(modifier = Modifier.height(6.dp))
 
-                    Spacer(modifier = Modifier.height(6.dp))
-
-//                        val targetPoint: LatLng = viewModel.targetPoint
-//                        Text(text = "Target", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-//                        Text(text = "Lat: %.6f".format(targetPoint.latitude), fontSize = 12.sp)
-//                        Text(text = "Lng: %.6f".format(targetPoint.longitude), fontSize = 12.sp)
-                    Button(
-                        onClick = { isPanelExpanded = true },
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Text(text = "Edit")
-                    }
+    //                        val targetPoint: LatLng = viewModel.targetPoint
+    //                        Text(text = "Target", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    //                        Text(text = "Lat: %.6f".format(targetPoint.latitude), fontSize = 12.sp)
+    //                        Text(text = "Lng: %.6f".format(targetPoint.longitude), fontSize = 12.sp)
+                        Button(
+                            onClick = { isPanelExpanded = true },
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
+                            Text(text = "Edit")
+                        }
 
 
                     }
@@ -170,15 +169,18 @@ fun PolarPanel(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     val basePoint: LatLng = viewModel.basePoint
+                    Text(text = "Azimuth %.1f".format(viewModel.azimuth), fontSize = 10.sp)
                     Text(text = "Base point", fontSize = 13.sp)
-                    Text(text = "Lat: %.6f".format(basePoint.latitude), fontSize = 12.sp)
-                    Text(text = "Lng: %.6f".format(basePoint.longitude), fontSize = 12.sp)
+                    Text(text = "Lat: %.5f".format(basePoint.latitude), fontSize = 10.sp)
+                    Text(text = "Lng: %.5f".format(basePoint.longitude), fontSize = 10.sp)
 
                     Spacer(modifier = Modifier.height(10.dp))
 
                     var angleText by remember { mutableStateOf(viewModel.angleDegrees.toString()) }
                     var distanceText by remember { mutableStateOf(viewModel.distanceMeters.toString()) }
-                    var altitudeText by remember { mutableStateOf(viewModel.altitudeMeters?.toString() ?: "") }
+                    var altitudeText by remember { mutableStateOf(
+                        viewModel.altitudeMeters.toString()
+                    ) }
 
                     OutlinedTextField(
                         value = angleText,
@@ -188,7 +190,7 @@ fun PolarPanel(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
+                            .height(59.dp)
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -201,21 +203,9 @@ fun PolarPanel(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
+                            .height(59.dp)
                     )
 
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    OutlinedTextField(
-                        value = altitudeText,
-                        onValueChange = { altitudeText = it },
-                        label = { Text("Altitude (optional, meters)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                    )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -228,8 +218,8 @@ fun PolarPanel(
                     }
 
                     Text(text = "Preview target", fontSize = 13.sp)
-                    Text(text = "Lat: %.6f".format(previewTarget.first), fontSize = 12.sp)
-                    Text(text = "Lng: %.6f".format(previewTarget.second), fontSize = 12.sp)
+                    Text(text = "Lat: %.5f".format(previewTarget.first), fontSize = 12.sp)
+                    Text(text = "Lng: %.5f".format(previewTarget.second), fontSize = 12.sp)
 
                     Spacer(modifier = Modifier.height(12.dp))
 

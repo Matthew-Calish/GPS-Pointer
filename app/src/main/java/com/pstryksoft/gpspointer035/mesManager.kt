@@ -146,9 +146,8 @@ fun makeMes(mainVM: MainViewModel, cameraPositionState: CameraPositionState, con
                 val oldCoords = (lastFeature.geometry as Geometry.LineString).coords
                 val newCoords = oldCoords.toMutableList().apply { add(loc) }
                 val newFeature = lastFeature.copy(geometry = LineString(newCoords))
-                mainVM.currentLineLength = (features[lastIndex].geometry as Geometry.LineString).lengthMeters()
-
                 features[lastIndex] = newFeature
+                mainVM.currentLineLength = (features[lastIndex].geometry as Geometry.LineString).lengthMeters()
             } else {
                 // utwórz nowy LineString z jednym punktem (kolejne kliknięcia będą dopisywać)
                 val newId = mainVM.projectFeaturesMaxId.toString()
@@ -231,13 +230,13 @@ fun makeMes(mainVM: MainViewModel, cameraPositionState: CameraPositionState, con
                     geometry = polarLine
                 )
             )
-            mainVM.projectFeaturesMaxId += 1
-            features.add(
-                GeoFeature(
-                    id = mainVM.projectFeaturesMaxId.toString(),
-                    point1
-                )
-            )
+//            mainVM.projectFeaturesMaxId += 1
+//            features.add(
+//                GeoFeature(
+//                    id = mainVM.projectFeaturesMaxId.toString(),
+//                    point1
+//                )
+//            )
             mainVM.projectFeaturesMaxId += 1
             features.add(
                 GeoFeature(
@@ -263,5 +262,4 @@ fun makeMes(mainVM: MainViewModel, cameraPositionState: CameraPositionState, con
     }
 
 
-    mainVM.addMarker(currentLoaction)
 }

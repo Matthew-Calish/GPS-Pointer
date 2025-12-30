@@ -106,13 +106,11 @@ fun MapWithFeatures(
                 title = "North",
                 icon = arrowDescriptor,
                 anchor = Offset(0.5f, 0.5f)
-                // anchor domyślnie (0.5, 1.0) — jeśli trzeba przesunąć, ustaw anchor = Offset(x,y)
             )
         }
 
-        // renderowanie GeoFeature -> odpowiednie composable
         features.forEach { feature ->
-            key(feature.id) { // stabilność stanu przy recomposition
+            key(feature.id) {
                 when (val g = feature.geometry) {
 
                     is Geometry.Point -> {
@@ -122,7 +120,6 @@ fun MapWithFeatures(
                             snippet = feature.properties?.get("description"),
                             icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_RED),
                             onClick = {
-                                // opcjonalne zachowanie po kliknięciu
                                 false
                             }
                         )
@@ -132,8 +129,6 @@ fun MapWithFeatures(
                         Polyline(
                             points = g.coords,
                             clickable = true,
-                            // strokeWidth i kolor możesz ustawić w opcjach Polyline, poniżej przykładowo:
-                            // strokeWidth = 6f, // (jeśli API maps-compose wspiera)
                             color = Color.Green
                         )
                     }
@@ -148,8 +143,6 @@ fun MapWithFeatures(
                             clickable = true,
                             strokeColor = Color.Green,
                             fillColor = Color.Green.copy(alpha = 0.3f)
-
-                            // strokeWidth, strokeColor, fillColor można ustawić jeśli potrzebne
                         )
                     }
                 }
