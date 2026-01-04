@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Context.SENSOR_SERVICE
 import android.content.Intent
 import android.database.Cursor
+import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -224,6 +225,10 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
         startOrientationUpdates()
     }
 
+    fun stopOrientationUpdates() {
+        sensorManager.unregisterListener(this)
+    }
+
     fun startOrientationUpdates() {
 
         accelerometer?.let { accel ->
@@ -235,13 +240,8 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
         }
     }
 
-    fun stopOrientationUpdates() {
-        sensorManager.unregisterListener(this)
-    }
-
     override fun onSensorChanged(event: SensorEvent) {
 
-        // 1. Zapisz dane z odpowiedniego czujnika
         if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
 
             System.arraycopy(event.values, 0, accelerometerReading, 0, accelerometerReading.size)
@@ -251,7 +251,6 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
             System.arraycopy(event.values, 0, magnetometerReading, 0, magnetometerReading.size)
         }
 
-        // 2. Oblicz nową orientację
         updateOrientationAngles()
     }
 
@@ -260,21 +259,64 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     }
 
 
+//    private fun updateOrientationAngles() {
+//
+//        // 3. Pobierz macierz rotacji
+//        SensorManager.getRotationMatrix(rotationMatrix, null, accelerometerReading, magnetometerReading)
+//
+//        // 4. Pobierz kąty orientacji z macierzy rotacji
+//        val angles = FloatArray(3)
+//        SensorManager.getOrientation(rotationMatrix, angles)
+//
+//        // 5. Zaktualizuj LiveData
+//        // Kąty są w radianach, możemy je zamienić na stopnie
+//
+//        val degrees = angles.map { Math.toDegrees(it.toDouble()).toFloat() }.toFloatArray()
+//        orientationAngles.value = degrees
+//
+//    }
+
+
     private fun updateOrientationAngles() {
 
         // 3. Pobierz macierz rotacji
-        SensorManager.getRotationMatrix(rotationMatrix, null, accelerometerReading, magnetometerReading)
+        val success = SensorManager.getRotationMatrix(rotationMatrix, null, accelerometerReading, magnetometerReading)
 
-        // 4. Pobierz kąty orientacji z macierzy rotacji
-        val angles = FloatArray(3)
-        SensorManager.getOrientation(rotationMatrix, angles)
+        if (success) {
 
-        // 5. Zaktualizuj LiveData
-        // Kąty są w radianach, możemy je zamienić na stopnie
+            // 4. Pobierz kąty orientacji z macierzy rotacji
+            val angles = FloatArray(3)
+            SensorManager.getOrientation(rotationMatrix, angles)
 
-        val degrees = angles.map { Math.toDegrees(it.toDouble()).toFloat() }.toFloatArray()
-        orientationAngles.value = degrees
+            // Konwersja na stopnie
+            var azimuthDegrees = Math.toDegrees(angles[0].toDouble()).toFloat()
 
+            // --- KOREKTA O DEKLINACJĘ ---
+            currentLocation?.let { loc ->
+                val geoField = GeomagneticField(
+                    loc.latitude.toFloat(),
+                    loc.longitude.toFloat(),
+                    altitude.toFloat(),
+                    System.currentTimeMillis()
+                )
+
+                // Pobieramy deklinację (w stopniach)
+                val declination = geoField.declination
+
+                // Północ Geograficzna = Północ Magnetyczna + Deklinacja
+                azimuthDegrees += declination
+            }
+
+            // Normalizacja wyniku do przedziału 0-360 (opcjonalnie, zależy jak obracasz Node)
+            azimuthDegrees = (azimuthDegrees + 360) % 360
+
+            // Reszta kątów (Pitch, Roll) - zazwyczaj nie wymagają korekty deklinacji
+            val pitch = Math.toDegrees(angles[1].toDouble()).toFloat()
+            val roll = Math.toDegrees(angles[2].toDouble()).toFloat()
+
+            // 5. Zaktualizuj LiveData poprawionym azymutem
+            orientationAngles.value = floatArrayOf(azimuthDegrees, pitch, roll)
+        }
     }
 
     override fun onCleared() {

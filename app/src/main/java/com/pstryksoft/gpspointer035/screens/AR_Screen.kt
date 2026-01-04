@@ -221,24 +221,6 @@ fun AR_Screen(viewModel: MainViewModel){
                         viewModel.showInfoAR = false
                         viewModel.showCalibrationButtons = false
 
-//                        val hitTestResult = frame.value?.hitTest(mev.x, mev.y)
-//
-//                        hitTestResult?.firstOrNull{
-//                            it.isValid(
-//                                depthPoint = false,
-//                                point = false
-//                            )
-//                        }?.createAnchorOrNull()?.let{
-//                            val model = createAnchorNode(
-//                                viewModel = viewModel,
-//                                engine = engine,
-//                                modelLoader = modelLoader,
-//                                modelPools = modelPools,
-//                                materialLoader = materialLoader,
-//                                anchor = it
-//                            )
-//                            childNodes += model
-//                        }
                     }
                 )
             )
