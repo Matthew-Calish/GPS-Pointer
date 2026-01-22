@@ -100,7 +100,7 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
 
     var azimuth by mutableStateOf(0f)
     var meanAzimuth by mutableStateOf(0f)
-    var lastAzimuths = mutableListOf<Float>()
+    var lastAzimuths = ArrayDeque<Float>(5)
 
     var lastCameraQuaternion by mutableStateOf(0f)
 
@@ -219,7 +219,7 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     private val magnetometerReading = FloatArray(3)
 
     private val rotationMatrix = FloatArray(9)
-    val orientationAngles = MutableLiveData<FloatArray>() // Używamy LiveData, by UI mogło obserwować zmiany
+    val orientationAngles = MutableLiveData<FloatArray>()
 
     init {
         startOrientationUpdates()
@@ -259,39 +259,28 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
     }
 
 
-//    private fun updateOrientationAngles() {
-//
-//        // 3. Pobierz macierz rotacji
-//        SensorManager.getRotationMatrix(rotationMatrix, null, accelerometerReading, magnetometerReading)
-//
-//        // 4. Pobierz kąty orientacji z macierzy rotacji
-//        val angles = FloatArray(3)
-//        SensorManager.getOrientation(rotationMatrix, angles)
-//
-//        // 5. Zaktualizuj LiveData
-//        // Kąty są w radianach, możemy je zamienić na stopnie
-//
-//        val degrees = angles.map { Math.toDegrees(it.toDouble()).toFloat() }.toFloatArray()
-//        orientationAngles.value = degrees
-//
-//    }
-
 
     private fun updateOrientationAngles() {
 
-        // 3. Pobierz macierz rotacji
-        val success = SensorManager.getRotationMatrix(rotationMatrix, null, accelerometerReading, magnetometerReading)
+        val success =
+            SensorManager.getRotationMatrix(
+                rotationMatrix,
+                null,
+                accelerometerReading,
+                magnetometerReading
+            )
 
         if (success) {
 
-            // 4. Pobierz kąty orientacji z macierzy rotacji
-            val angles = FloatArray(3)
-            SensorManager.getOrientation(rotationMatrix, angles)
+            val eulerAngles = FloatArray(3)
 
-            // Konwersja na stopnie
-            var azimuthDegrees = Math.toDegrees(angles[0].toDouble()).toFloat()
+            SensorManager.getOrientation(
+                rotationMatrix,
+                eulerAngles
+            )
 
-            // --- KOREKTA O DEKLINACJĘ ---
+            var azimuthDegrees = Math.toDegrees(eulerAngles[0].toDouble()).toFloat()
+
             currentLocation?.let { loc ->
                 val geoField = GeomagneticField(
                     loc.latitude.toFloat(),
@@ -300,21 +289,16 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
                     System.currentTimeMillis()
                 )
 
-                // Pobieramy deklinację (w stopniach)
                 val declination = geoField.declination
 
-                // Północ Geograficzna = Północ Magnetyczna + Deklinacja
                 azimuthDegrees += declination
             }
 
-            // Normalizacja wyniku do przedziału 0-360 (opcjonalnie, zależy jak obracasz Node)
             azimuthDegrees = (azimuthDegrees + 360) % 360
 
-            // Reszta kątów (Pitch, Roll) - zazwyczaj nie wymagają korekty deklinacji
-            val pitch = Math.toDegrees(angles[1].toDouble()).toFloat()
-            val roll = Math.toDegrees(angles[2].toDouble()).toFloat()
+            val pitch = Math.toDegrees(eulerAngles[1].toDouble()).toFloat()
+            val roll = Math.toDegrees(eulerAngles[2].toDouble()).toFloat()
 
-            // 5. Zaktualizuj LiveData poprawionym azymutem
             orientationAngles.value = floatArrayOf(azimuthDegrees, pitch, roll)
         }
     }

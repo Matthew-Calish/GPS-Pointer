@@ -648,7 +648,7 @@ fun RotationParametersPopUp(
                 Text(
                     modifier = Modifier
                         .padding(10.dp),
-                    text = "Cam Quat: " + String.format("%.2f", normalize(extractYawDeg(cameraNode.quaternion))),
+                    text = "Cam Yaw: " + String.format("%.2f", normalize(extractYawDeg(cameraNode.quaternion))),
                     fontSize = 17.sp,
                     color = Color.LightGray
                 )
@@ -703,7 +703,7 @@ fun CalibrationPopUp(
                     Text(
                         modifier = Modifier
                             .padding(10.dp),
-                        text = "Zorinetuj scenę",
+                        text = "Get Cam Yaw",
                         fontSize = 17.sp,
                         color = colorResource(R.color.teal_200)
                     )
@@ -749,7 +749,7 @@ fun CalibrationPopUp(
                     Text(
                         modifier = Modifier
                             .padding(10.dp),
-                        text = "Zorientuj kompas",
+                        text = "Get Azimuth",
                         fontSize = 17.sp,
                         color = colorResource(R.color.teal_200)
                     )

@@ -426,34 +426,17 @@ class MainActivity : ComponentActivity() {
 
         setContent {
 
-            var azimuthCounter = 0
+            mainVM.orientationAngles.observe(this) { eulerAngles ->
 
-            mainVM.orientationAngles.observe(this) { angles ->
+                mainVM.azimuth = eulerAngles[0]
 
-                val azimuth = angles[0] // Azymut w stopniach
-
-                azimuthCounter += 1
-
-                if(azimuthCounter == 70){
-
-                    mainVM.azimuth = azimuth
-
-                    if(mainVM.lastAzimuths.size < 5){
-                        mainVM.lastAzimuths.add(azimuth)
-                    }else{
-                        mainVM.lastAzimuths.removeAt(0)
-                        mainVM.lastAzimuths.add(azimuth)
-                    }
-
-                    var sum = 0f
-                    for(a in mainVM.lastAzimuths){
-                        sum += a
-                    }
-                    mainVM.meanAzimuth = sum/mainVM.lastAzimuths.size
-
-                    azimuthCounter = 0
-
+                if (mainVM.lastAzimuths.size >= 10) {
+                    mainVM.lastAzimuths.removeFirst()
                 }
+
+                mainVM.lastAzimuths.add(mainVM.azimuth)
+
+                mainVM.meanAzimuth = mainVM.lastAzimuths.average().toFloat()
 
             }
 
