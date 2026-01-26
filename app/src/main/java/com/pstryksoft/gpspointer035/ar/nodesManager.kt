@@ -78,7 +78,9 @@ fun createPointNode(
 
     val pose = latLngToPose(originLocation, point)
 
+
     val anchor = sessionState.value?.createAnchor(pose)
+
 
     val node = createAnchorNode(
         viewModel = viewModel,
@@ -105,7 +107,6 @@ fun createLineMeasurementNodes(
     val startPos = Float3(start.tx(), start.ty(), start.tz())
     val endPos = Float3(end.tx(), end.ty(), end.tz())
 
-    val dir = endPos - startPos
     val distance = distance(startPos, endPos)
 
     val center = (startPos + endPos) * 0.5f
@@ -113,13 +114,13 @@ fun createLineMeasurementNodes(
     val node = Node(engine)
     node.worldPosition = center
 
+    val dir = endPos - startPos
     val yaw = atan2(dir.x, dir.z)
     val pitch = -atan2(dir.y, sqrt(dir.x * dir.x + dir.z * dir.z))
 
     val yawDeg = Math.toDegrees(yaw.toDouble()).toFloat()
     val pitchDeg = Math.toDegrees(pitch.toDouble()).toFloat()
 
-    // Obrót w stronę drugiego punktu
     node.worldRotation = Float3(
         pitchDeg,
         yawDeg,
@@ -156,6 +157,8 @@ fun createPolygonMeasurementNodes(
     modelPools: MutableMap<String, MutableList<ModelInstance>>,
     poses: MutableList<Pose>
 ): Node {
+
+
 
 
 

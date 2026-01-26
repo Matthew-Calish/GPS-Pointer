@@ -41,6 +41,7 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.ar.core.Pose
 import com.google.maps.android.SphericalUtil
 import com.pstryksoft.gpspointer035.database.GeoFeature
+import com.pstryksoft.gpspointer035.database.Geometry
 import com.pstryksoft.gpspointer035.database.ProjectMeta
 import com.pstryksoft.gpspointer035.panels.MapMode
 import io.github.sceneview.math.Rotation
@@ -106,7 +107,11 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
 
 
     //migracja na GeoFeatures
-    var currentFeatures = mutableStateListOf<GeoFeature>()
+    var currentFeatures = mutableStateListOf<GeoFeature>(
+        GeoFeature("0", Geometry.Point(LatLng(50.020789, 20.004689))), // Punkt z obrazka 7d814f
+        GeoFeature("1", Geometry.Point(LatLng(50.020808, 20.004953))), // Punkt z obrazka 7d812f
+        GeoFeature("2", Geometry.Point(LatLng(50.020650, 20.004822)))  // Punkt z obrazka 7d810f
+    )
 
     fun addFeature(feature: GeoFeature) {
         currentFeatures += feature
