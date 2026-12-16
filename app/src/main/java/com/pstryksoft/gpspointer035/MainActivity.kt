@@ -3,13 +3,16 @@ package com.pstryksoft.gpspointer035
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.SensorManager
 import android.location.LocationManager
 import android.location.OnNmeaMessageListener
+import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -18,10 +21,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.LocationOn
@@ -29,14 +40,20 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,12 +61,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -97,7 +118,9 @@ class MainActivity : ComponentActivity() {
     }
     private val permission = arrayOf(
         Manifest.permission.ACCESS_COARSE_LOCATION,
-        Manifest.permission.ACCESS_FINE_LOCATION,)
+        Manifest.permission.ACCESS_FINE_LOCATION,
+        Manifest.permission.CAMERA
+    )
 
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO
@@ -108,27 +131,55 @@ class MainActivity : ComponentActivity() {
     private var longMeasurementJob: Job? = null
 
 
+    private fun hasLocationPermissions(context: Context): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun hasFineLocationPermission(context: Context): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun hasCameraPermission(context: Context): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     override fun onResume() {
         super.onResume()
 
-        if (mainVM.locationRequired){
+        val granted = hasLocationPermissions(this)
+        mainVM.hasLocationPermission = granted
+        mainVM.hasCameraPermission = hasCameraPermission(this)
+        if (granted) {
+            mainVM.locationRequired = true
             startLocationUpdates()
-            mainVM.startTrackingSatellites(this)
+            if (hasFineLocationPermission(this)) {
+                mainVM.startTrackingSatellites(this)
+            }
         }
-
-
     }
 
     override fun onPause() {
         super.onPause()
-//        mainVM.locationCallback.let {
-//            mainVM.fusedLocationProviderClient.removeLocationUpdates(it)
-//        }
 
-        mainVM.locationCallback.let {
-            mainVM.fusedLocationProviderClient.removeLocationUpdates(it)
+        if (mainVM.isFusedLocationInitialized) {
+            mainVM.locationCallback.let {
+                mainVM.fusedLocationProviderClient.removeLocationUpdates(it)
+            }
         }
-
+        mainVM.stopTrackingSatellites()
     }
 
 
@@ -189,6 +240,8 @@ class MainActivity : ComponentActivity() {
 
     @SuppressLint("MissingPermission")
     private fun startLocationUpdates() {
+        if (!hasLocationPermissions(this) || !mainVM.isFusedLocationInitialized) return
+
         mainVM.locationCallback.let {
             val locationRequest = LocationRequest.Builder(
                 Priority.PRIORITY_HIGH_ACCURACY, 100
@@ -198,65 +251,69 @@ class MainActivity : ComponentActivity() {
                 .setMaxUpdateDelayMillis(100)
                 .build()
 
-            mainVM.fusedLocationProviderClient.requestLocationUpdates(
-                locationRequest,
-                it,
-                Looper.getMainLooper()
-            )
+            try {
+                mainVM.fusedLocationProviderClient.requestLocationUpdates(
+                    locationRequest,
+                    it,
+                    Looper.getMainLooper()
+                )
+            } catch (e: SecurityException) {
+                Log.w("Location", "Missing location permission in startLocationUpdates", e)
+            }
         }
     }
 
-    @SuppressLint("ServiceCast")
+    @SuppressLint("ServiceCast", "MissingPermission")
     @Composable
-    fun Location(context: Context) {
-        val launchMultiplePermissions = rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestMultiplePermissions()){
-                permissionMaps ->
-            val areGranted = permissionMaps.values.reduce {acc, next -> acc && next}
-            if(areGranted){
+    fun LocationPermissionEffects(
+        context: Context,
+        onRequestPermissions: () -> Unit
+    ) {
+        LaunchedEffect(Unit) {
+            val granted = hasLocationPermissions(context)
+            mainVM.hasLocationPermission = granted
+            if (granted) {
                 mainVM.locationRequired = true
                 startLocationUpdates()
-
-                Toast.makeText(context, context.getString(R.string.PermisGranted) , Toast.LENGTH_SHORT).show()
-            }
-            else{
-                Toast.makeText(context, context.getString(R.string.PermisDenied), Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        LaunchedEffect(Unit) {
-            if (permission.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }){
-                //get location
-                startLocationUpdates()
-                //altitudeMsl()
-            }
-            else{
-                launchMultiplePermissions.launch(permission)
+                if (hasFineLocationPermission(context)) {
+                    mainVM.startTrackingSatellites(context)
+                }
+            } else {
+                onRequestPermissions()
             }
         }
-        //altitude
-        val myLocationManager = getSystemService(LOCATION_SERVICE) as LocationManager
 
+        val myLocationManager = remember { getSystemService(LOCATION_SERVICE) as LocationManager }
 
-        LaunchedEffect(Unit) {
-            val nmeaListener = OnNmeaMessageListener { message, timestamp ->
+        DisposableEffect(mainVM.hasLocationPermission) {
+            val nmeaListener = OnNmeaMessageListener { message, _ ->
                 if (message.startsWith("\$GPGGA")) {
                     val tokens = message.split(",")
-                    val altitudeEllipsoidal = tokens[9].toDoubleOrNull() ?: return@OnNmeaMessageListener
-                    val geoidHeight = tokens[11].toDoubleOrNull() ?: return@OnNmeaMessageListener
-
-                    val altitudeMSL = altitudeEllipsoidal - geoidHeight
-
-
-                    //mainVM.altitude = altitudeMSL
+                    if (tokens.size > 11) {
+                        val altitudeEllipsoidal = tokens[9].toDoubleOrNull() ?: return@OnNmeaMessageListener
+                        val geoidHeight = tokens[11].toDoubleOrNull() ?: return@OnNmeaMessageListener
+                        val altitudeMSL = altitudeEllipsoidal - geoidHeight
+                        // mainVM.altitude = altitudeMSL
+                    }
                 }
             }
 
-            myLocationManager.addNmeaListener(nmeaListener, null)
+            var registered = false
+            if (mainVM.hasLocationPermission && hasFineLocationPermission(context)) {
+                try {
+                    myLocationManager.addNmeaListener(nmeaListener, null)
+                    registered = true
+                } catch (e: SecurityException) {
+                    Log.w("NMEA", "Cannot register NMEA listener without fine location permission", e)
+                }
+            }
 
+            onDispose {
+                if (registered) {
+                    myLocationManager.removeNmeaListener(nmeaListener)
+                }
+            }
         }
-
-
     }
 
 
@@ -416,6 +473,9 @@ class MainActivity : ComponentActivity() {
 
 
         MapsInitializer.initialize(this, MapsInitializer.Renderer.LATEST){}
+        mainVM.fusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(this)
+        mainVM.hasLocationPermission = hasLocationPermissions(this)
+        mainVM.hasCameraPermission = hasCameraPermission(this)
 
         //load projects
 
@@ -451,12 +511,34 @@ class MainActivity : ComponentActivity() {
             val savedWords by mainVM.getWords(this).collectAsState(initial = emptyList())
             val context = LocalContext.current
 
+            val launchMultiplePermissions = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestMultiplePermissions()
+            ) {
+                val isGranted = hasLocationPermissions(context)
+                mainVM.hasLocationPermission = isGranted
+                mainVM.hasCameraPermission = hasCameraPermission(context)
+                if (isGranted) {
+                    mainVM.locationRequired = true
+                    startLocationUpdates()
+                    if (hasFineLocationPermission(context)) {
+                        mainVM.startTrackingSatellites(context)
+                    }
+                    Toast.makeText(context, context.getString(R.string.PermisGranted), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, context.getString(R.string.PermisDenied), Toast.LENGTH_SHORT).show()
+                }
+            }
 
+            val cameraPermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { isGranted ->
+                mainVM.hasCameraPermission = isGranted || hasCameraPermission(context)
+            }
 
-
-            mainVM.fusedLocationProviderClient = LocationServices.getFusedLocationProviderClient(this)
-            Location(this@MainActivity)
-            StartLocationTracking(viewModel = mainVM, context = this)
+            LocationPermissionEffects(
+                context = this@MainActivity,
+                onRequestPermissions = { launchMultiplePermissions.launch(permission) }
+            )
 
             val cameraPositionState = rememberCameraPositionState{
                 position = CameraPosition.fromLatLngZoom(mainVM.currentLocation, 20f)
@@ -564,54 +646,96 @@ class MainActivity : ComponentActivity() {
                         }
                         when (selectedTab) {
                             0 -> {
-                                when (mainVM.locationIsReadyAR) {
-                                    true -> {
-
-                                        AR_Screen(viewModel = mainVM)
+                                if (!mainVM.hasLocationPermission) {
+                                    LocationPermissionRequiredScreen(
+                                        onRequestPermission = { launchMultiplePermissions.launch(permission) },
+                                        onOpenSettings = {
+                                            val intent = Intent(
+                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                Uri.fromParts("package", packageName, null)
+                                            )
+                                            startActivity(intent)
+                                        }
+                                    )
+                                } else if (!mainVM.hasCameraPermission) {
+                                    CameraPermissionRequiredScreen(
+                                        onRequestPermission = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
+                                        onOpenSettings = {
+                                            val intent = Intent(
+                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                Uri.fromParts("package", packageName, null)
+                                            )
+                                            startActivity(intent)
+                                        }
+                                    )
+                                } else if (mainVM.locationIsReadyAR) {
+                                    AR_Screen(viewModel = mainVM)
+                                } else {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Waiting for accurate GNSS fix (< 40 m)...",
+                                            color = Color.LightGray,
+                                            fontSize = 16.sp,
+                                            textAlign = TextAlign.Center
+                                        )
                                     }
-
-                                    false -> {}
                                 }
-
                             }
 
-                            1 ->
-                                HomeScreen(
-                                    onClick = {
-                                        Toast.makeText(context, "Point added", Toast.LENGTH_SHORT)
-                                            .show()
-                                        makeMes(
-                                            mainVM,
-                                            cameraPositionState,
-                                            context,
-                                            lifecycleScope,
-                                            mainVM.currentLocation
-                                        )
-                                    },
-                                    onLongClick = {
-                                        Toast.makeText(
-                                            context,
-                                            "Long mes started",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                        startLongMeasurement()
-                                    },
-                                    onClearClick = {
+                            1 -> {
+                                if (!mainVM.hasLocationPermission) {
+                                    LocationPermissionRequiredScreen(
+                                        onRequestPermission = { launchMultiplePermissions.launch(permission) },
+                                        onOpenSettings = {
+                                            val intent = Intent(
+                                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                Uri.fromParts("package", packageName, null)
+                                            )
+                                            startActivity(intent)
+                                        }
+                                    )
+                                } else {
+                                    HomeScreen(
+                                        onClick = {
+                                            Toast.makeText(context, "Point added", Toast.LENGTH_SHORT)
+                                                .show()
+                                            makeMes(
+                                                mainVM,
+                                                cameraPositionState,
+                                                context,
+                                                lifecycleScope,
+                                                mainVM.currentLocation
+                                            )
+                                        },
+                                        onLongClick = {
+                                            Toast.makeText(
+                                                context,
+                                                "Long mes started",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                            startLongMeasurement()
+                                        },
+                                        onClearClick = {
 
-                                        mainVM.removeFeature()
-                                    },
-                                    onStopClick = {
-                                        stopLongMeasurement()
-                                        makeMes(
-                                            mainVM,
-                                            cameraPositionState,
-                                            context,
-                                            lifecycleScope,
-                                            mainVM.longMeasuredLocation
-                                        )
-                                    },
-                                    cameraPositionState, mainVM
-                                )
+                                            mainVM.removeFeature()
+                                        },
+                                        onStopClick = {
+                                            stopLongMeasurement()
+                                            makeMes(
+                                                mainVM,
+                                                cameraPositionState,
+                                                context,
+                                                lifecycleScope,
+                                                mainVM.longMeasuredLocation
+                                            )
+                                        },
+                                        cameraPositionState, mainVM
+                                    )
+                                }
+                            }
 
 
                             2 -> DataScreen(
@@ -713,5 +837,127 @@ data class TabItem(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 )
+
+@Composable
+fun LocationPermissionRequiredScreen(
+    onRequestPermission: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = colorResource(R.color.background_light)
+            )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.LocationOn,
+                    contentDescription = null,
+                    tint = Color.LightGray,
+                    modifier = Modifier.size(48.dp)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Location Permission Required",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.LightGray,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Grant fine location permission to load the map, monitor GNSS satellites, and perform field measurements.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.LightGray,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+                Button(
+                    onClick = onRequestPermission,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(text = "Grant Location Permission")
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                TextButton(onClick = onOpenSettings) {
+                    Text(text = "Open App Settings", color = Color.LightGray)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CameraPermissionRequiredScreen(
+    onRequestPermission: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = colorResource(R.color.background_light)
+            )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CameraAlt,
+                    contentDescription = null,
+                    tint = Color.LightGray,
+                    modifier = Modifier.size(48.dp)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = "Camera Permission Required",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.LightGray,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Grant camera permission to initialize the Augmented Reality surveying scene.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.LightGray,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+                Button(
+                    onClick = onRequestPermission,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(text = "Grant Camera Permission")
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                TextButton(onClick = onOpenSettings) {
+                    Text(text = "Open App Settings", color = Color.LightGray)
+                }
+            }
+        }
+    }
+}
 
 

@@ -1,5 +1,6 @@
 package com.pstryksoft.gpspointer035
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.ContentUris
@@ -7,6 +8,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Context.SENSOR_SERVICE
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.hardware.GeomagneticField
 import android.hardware.Sensor
@@ -29,6 +31,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -378,8 +381,12 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
 
 
     var locationIsReadyAR by mutableStateOf(false)
+    var hasLocationPermission by mutableStateOf(false)
+    var hasCameraPermission by mutableStateOf(false)
 
     lateinit var fusedLocationProviderClient: FusedLocationProviderClient
+    val isFusedLocationInitialized: Boolean
+        get() = ::fusedLocationProviderClient.isInitialized
 
     var locationCallback: LocationCallback = object : LocationCallback() {
         override fun onLocationResult(locationResult: LocationResult) {
@@ -436,6 +443,8 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
 
 
     private lateinit var locationManager: LocationManager
+    private val gnssExecutor = Executors.newSingleThreadExecutor()
+    private var isTrackingSatellites = false
     var connectedSatellitesCount = mutableIntStateOf(0)
         private set
 
@@ -448,19 +457,25 @@ class MainViewModel(application: Application): AndroidViewModel(application), Se
 
 
     fun startTrackingSatellites(context: Context) {
+        if (isTrackingSatellites) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            return
+        }
         locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
 
-        // Użycie Executor do rejestracji callback
-        val executor = Executors.newSingleThreadExecutor()
         try {
-            locationManager.registerGnssStatusCallback(executor, gnssStatusCallback)
+            locationManager.registerGnssStatusCallback(gnssExecutor, gnssStatusCallback)
+            isTrackingSatellites = true
         } catch (e: SecurityException) {
-            Toast.makeText(context, "No location permission!", Toast.LENGTH_SHORT).show()
+            Log.w("GNSS", "No fine location permission for GnssStatusCallback", e)
         }
     }
 
     fun stopTrackingSatellites() {
-        locationManager.unregisterGnssStatusCallback(gnssStatusCallback)
+        if (::locationManager.isInitialized && isTrackingSatellites) {
+            locationManager.unregisterGnssStatusCallback(gnssStatusCallback)
+            isTrackingSatellites = false
+        }
     }
 
 
