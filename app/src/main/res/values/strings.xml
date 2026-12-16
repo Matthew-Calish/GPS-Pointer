@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">GPS Pointer</string>
-    <string name="APIkey">AIzaSyDX0SYfLpGiMHEu5sHQ1Z1rpejC1aIi1cg</string>
 
 
     <string name="PermisGranted">Permission Granted!</string>
