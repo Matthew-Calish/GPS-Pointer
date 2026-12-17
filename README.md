@@ -170,7 +170,7 @@ Requires **Android Studio** Ladybug (or newer) with JDK 17+ and Android SDK 35/3
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/pstryk1/GPSpointer035.git
+   git clone https://github.com/Matthew-Calish/GPS-Pointer.git
    cd GPSpointer035
    ```
 2. Configure your **Google Maps SDK for Android** API key:
